@@ -66,6 +66,10 @@ router.patch('/:id/status', async (req: AuthRequest, res) => {
       return res.status(400).json({ message: 'Không thể thay đổi trạng thái của đơn hàng đã hủy hoặc đã trả' });
     }
 
+    if (status === 'returned') {
+      return res.status(400).json({ message: 'Không thể chuyển trạng thái đơn hàng sang trả hàng trực tiếp. Trạng thái này chỉ được cập nhật tự động khi phê duyệt yêu cầu trả hàng.' });
+    }
+
     // =====================================================
     // TRANSACTION: Cập nhật điểm thành viên / khôi phục kho + Cập nhật đơn
     // =====================================================
@@ -80,7 +84,7 @@ router.patch('/:id/status', async (req: AuthRequest, res) => {
         if (status === 'successful_delivery' && order.userId) {
           const pointsEarned = Math.floor(order.totalAmount / 10000);
           order.pointsEarned = pointsEarned;
-          const user = await User.findById(order.userId);
+          const user = await User.findById(order.userId).session(session);
           if (user) {
             const newPoints = user.membershipPoints + pointsEarned;
             const newTier = getTierFromPoints(newPoints);
@@ -91,13 +95,25 @@ router.patch('/:id/status', async (req: AuthRequest, res) => {
           }
         }
 
+        // Rollback điểm thành viên nếu hủy hoặc trả hàng đơn đã giao thành công
+        if ((status === 'canceled' || status === 'returned') && oldStatus === 'successful_delivery' && order.userId && order.pointsEarned > 0) {
+          const user = await User.findById(order.userId).session(session);
+          if (user) {
+            const newPoints = Math.max(0, user.membershipPoints - order.pointsEarned);
+            const newTier = getTierFromPoints(newPoints);
+            await User.findByIdAndUpdate(order.userId, {
+              $set: { membershipPoints: newPoints, membershipTier: newTier }
+            }, { session });
+          }
+        }
+
         // Nếu giao lại, tăng số lần giao
         if (status === 'delivering' && oldStatus === 'unsuccessful_delivery') {
           order.deliveryAttempt += 1;
         }
 
-        // Nếu hủy, khôi phục tồn kho
-        if (status === 'canceled') {
+        // Nếu hủy hoặc trả hàng, khôi phục tồn kho (chỉ chạy khi trạng thái thay đổi)
+        if ((status === 'canceled' && oldStatus !== 'canceled') || (status === 'returned' && oldStatus !== 'returned')) {
           for (const item of order.items) {
             await Book.findByIdAndUpdate(item.bookId, { $inc: { stockQuantity: item.quantity, soldQuantity: -item.quantity } }, { session });
           }

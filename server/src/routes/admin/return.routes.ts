@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import ReturnRequest from '../../models/ReturnRequest';
 import Order from '../../models/Order';
 import Book from '../../models/Book';
+import User from '../../models/User';
+import { getTierFromPoints } from '../../utils/helpers';
 import { auth, AuthRequest } from '../../middlewares/auth';
 import { requireAdmin } from '../../middlewares/role';
 
@@ -24,9 +26,7 @@ router.patch('/:id', async (req: AuthRequest, res) => {
     const rr = await ReturnRequest.findById(req.params.id);
     if (!rr) return res.status(404).json({ message: 'Not found' });
 
-    // =====================================================
-    // TRANSACTION: Hoàn tiền + Khôi phục kho + Cập nhật trạng thái
-    // =====================================================
+    const oldStatus = rr.status;
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -36,9 +36,9 @@ router.patch('/:id', async (req: AuthRequest, res) => {
         if (refundAmount !== undefined) rr.refundAmount = refundAmount;
         if (pickupFee !== undefined) rr.pickupFee = pickupFee;
 
-        // If approved, restore stock and refund
-        if (status === 'approved') {
-          const order = await Order.findById(rr.orderId);
+        // If approved, restore stock and refund (only if it was not already approved)
+        if (status === 'approved' && oldStatus !== 'approved') {
+          const order = await Order.findById(rr.orderId).session(session);
           if (order) {
             // Khôi phục tồn kho
             for (const item of order.items) {
@@ -51,7 +51,7 @@ router.patch('/:id', async (req: AuthRequest, res) => {
               if (order.walletBonusUsed > 0 || order.walletPrincipalUsed > 0) {
                 const Wallet = (await import('../../models/Wallet')).default;
                 const WalletTransaction = (await import('../../models/WalletTransaction')).default;
-                const wallet = await Wallet.findOne({ userId: order.userId });
+                const wallet = await Wallet.findOne({ userId: order.userId }).session(session);
 
                 if (wallet) {
                   await Wallet.findOneAndUpdate(
@@ -74,6 +74,18 @@ router.patch('/:id', async (req: AuthRequest, res) => {
               order.paymentStatus = 'refunded';
               order.refundAmount = totalRefunded;
               order.refundedAt = new Date();
+            }
+
+            // Rollback điểm thành viên (Membership points)
+            if (order.userId && order.pointsEarned > 0) {
+              const user = await User.findById(order.userId).session(session);
+              if (user) {
+                const newPoints = Math.max(0, user.membershipPoints - order.pointsEarned);
+                const newTier = getTierFromPoints(newPoints);
+                await User.findByIdAndUpdate(order.userId, {
+                  $set: { membershipPoints: newPoints, membershipTier: newTier }
+                }, { session });
+              }
             }
 
             order.status = 'returned';

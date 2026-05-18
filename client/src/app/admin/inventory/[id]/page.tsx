@@ -117,19 +117,19 @@ export default function InventoryReceiptDetailPage({ params }: { params: Promise
                 <tr key={item._id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '16px 20px' }}>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                      {item.bookId.coverImageUrl ? (
+                      {item.bookId?.coverImageUrl ? (
                         <img src={item.bookId.coverImageUrl} style={{ width: 40, height: 55, objectFit: 'cover', borderRadius: 4 }} alt="" />
                       ) : (
                         <div style={{ width: 40, height: 55, background: 'var(--bg-secondary)', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>📚</div>
                       )}
                       <div>
-                        <div style={{ fontSize: 14, fontWeight: 600 }}>{item.bookId.title}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>ISBN: {item.bookId.isbn || 'N/A'}</div>
+                        <div style={{ fontSize: 14, fontWeight: 600 }}>{item.bookId?.title || 'Sách đã bị xóa khỏi hệ thống'}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>ISBN: {item.bookId?.isbn || 'N/A'}</div>
                       </div>
                     </div>
                   </td>
                   <td style={{ padding: '16px 20px', textAlign: 'center', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                    {item.bookId.stockQuantity}
+                    {item.bookId?.stockQuantity ?? 0}
                   </td>
                   <td style={{ padding: '16px 20px', textAlign: 'center', fontWeight: 700, color: 'var(--accent)' }}>
                     +{item.quantity}

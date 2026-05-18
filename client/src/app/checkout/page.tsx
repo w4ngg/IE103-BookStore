@@ -29,6 +29,7 @@ export default function CheckoutPage() {
 
   const [addresses, setAddresses] = useState<any[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>('new');
+  const [saveAddress, setSaveAddress] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'vnpay' | 'wallet'>('cod');
 
@@ -117,6 +118,22 @@ export default function CheckoutPage() {
 
     setPlacingOrder(true);
     try {
+      // Save address if requested
+      if (isLoggedIn && selectedAddressId === 'new' && saveAddress) {
+        try {
+          await userApi.createAddress({
+            recipientName: form.recipientName,
+            phone: form.recipientPhone,
+            province: form.province,
+            district: form.district,
+            ward: form.ward,
+            streetAddress: form.streetAddress,
+            label: 'Địa chỉ giao hàng',
+          });
+        } catch (addrErr) {
+          console.error('Không thể lưu địa chỉ:', addrErr);
+        }
+      }
       const payload = {
         ...form,
         recipientAddress: fullAddress,
@@ -151,7 +168,7 @@ export default function CheckoutPage() {
   // Calculate totals
   let subtotal = 0;
   cart.items.forEach((item: any) => {
-    subtotal += item.bookId.finalPrice * item.quantity;
+    subtotal += (item.bookId?.finalPrice || 0) * item.quantity;
   });
 
   let productDiscount = 0;
@@ -206,17 +223,85 @@ export default function CheckoutPage() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {isLoggedIn && addresses.length > 0 && (
+              {isLoggedIn && (
                 <div style={{ marginBottom: 8 }}>
-                  <label className="label">Chọn địa chỉ đã lưu</label>
-                  <select className="input" value={selectedAddressId} onChange={e => handleAddressChange(e.target.value)}>
-                    <option value="new">+ Nhập địa chỉ mới</option>
+                  <label className="label" style={{ fontWeight: 700, marginBottom: 12 }}>Chọn địa chỉ nhận hàng</label>
+                  <div className="hide-scrollbar" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 8, scrollSnapType: 'x mandatory' }}>
+                    
+                    {/* New Address Card */}
+                    <div 
+                      onClick={() => handleAddressChange('new')}
+                      style={{
+                        minWidth: 180,
+                        padding: 16,
+                        borderRadius: 12,
+                        border: selectedAddressId === 'new' ? '2px solid var(--accent)' : '1px solid var(--border)',
+                        background: selectedAddressId === 'new' ? 'rgba(100,108,255,0.05)' : 'var(--bg-secondary)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        gap: 8,
+                        transition: 'all 0.2s'
+                      }}
+                      className="hover:border-[var(--accent)]"
+                    >
+                      <span style={{ fontSize: 24 }}>➕</span>
+                      <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-primary)' }}>Địa chỉ mới</span>
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Tự nhập thông tin giao hàng</span>
+                    </div>
+
+                    {/* Saved Address Cards */}
                     {addresses.map(addr => (
-                      <option key={addr._id} value={addr._id}>
-                        {addr.label ? `[${addr.label}] ` : ''}{addr.recipientName} - {addr.phone} ({addr.streetAddress}, {addr.ward}, {addr.district}, {addr.province})
-                      </option>
+                      <div
+                        key={addr._id}
+                        onClick={() => handleAddressChange(addr._id)}
+                        style={{
+                          minWidth: 240,
+                          maxWidth: 240,
+                          padding: 16,
+                          borderRadius: 12,
+                          border: selectedAddressId === addr._id ? '2px solid var(--accent)' : '1px solid var(--border)',
+                          background: selectedAddressId === addr._id ? 'rgba(100,108,255,0.05)' : 'var(--bg-secondary)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                          position: 'relative',
+                          transition: 'all 0.2s'
+                        }}
+                        className="hover:border-[var(--accent)]"
+                      >
+                        {selectedAddressId === addr._id && (
+                          <div style={{ position: 'absolute', top: 12, right: 12, color: 'var(--accent)' }}>
+                            <CheckCircle2 size={16} fill="var(--accent)" color="white" />
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 100 }}>
+                            {addr.recipientName}
+                          </span>
+                          {addr.label && (
+                            <span style={{ fontSize: 10, background: 'var(--accent)', color: 'white', padding: '2px 6px', borderRadius: 4, fontWeight: 700, textTransform: 'uppercase' }}>
+                              {addr.label}
+                            </span>
+                          )}
+                          {addr.isDefault && (
+                            <span style={{ fontSize: 10, background: 'rgba(16,185,129,0.15)', color: '#10b981', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>
+                              Mặc định
+                            </span>
+                          )}
+                        </div>
+                        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, fontWeight: 600 }}>📞 {addr.phone}</p>
+                        <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.4 }}>
+                          {addr.streetAddress}, {addr.ward}, {addr.district}, {addr.province}
+                        </p>
+                      </div>
                     ))}
-                  </select>
+
+                  </div>
                 </div>
               )}
 
@@ -256,6 +341,13 @@ export default function CheckoutPage() {
                 <label className="label">Địa chỉ cụ thể (Số nhà, tên đường) <span style={{ color: 'red' }}>*</span></label>
                 <input className="input" disabled={selectedAddressId !== 'new'} value={form.streetAddress} onChange={e => setForm({ ...form, streetAddress: e.target.value })} placeholder="VD: 123 Đường Lê Lợi" />
               </div>
+
+              {isLoggedIn && selectedAddressId === 'new' && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, cursor: 'pointer', userSelect: 'none' }}>
+                  <input type="checkbox" checked={saveAddress} onChange={e => setSaveAddress(e.target.checked)} style={{ width: 16, height: 16 }} />
+                  <span style={{ fontSize: 14, color: 'var(--text-secondary)', fontWeight: 500 }}>Lưu địa chỉ này vào sổ địa chỉ cho lần mua hàng sau</span>
+                </label>
+              )}
 
               <div>
                 <label className="label">Ghi chú cho đơn hàng (không bắt buộc)</label>
@@ -312,17 +404,17 @@ export default function CheckoutPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxHeight: 300, overflowY: 'auto', paddingRight: 8 }}>
               {cart.items.map((item: any) => (
                 <div key={item._id} style={{ display: 'flex', gap: 12 }}>
-                  {item.bookId.coverImageUrl ? (
+                  {item.bookId?.coverImageUrl ? (
                     <img src={item.bookId.coverImageUrl} alt={item.bookId.title} style={{ width: 60, height: 80, objectFit: 'cover', borderRadius: 8 }} />
                   ) : (
                     <div style={{ width: 60, height: 80, background: 'var(--bg-secondary)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>📚</div>
                   )}
                   <div style={{ flex: 1 }}>
                     <p style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                      {item.bookId.title}
+                      {item.bookId?.title || 'Sản phẩm đã bị xóa khỏi hệ thống'}
                     </p>
                     <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>SL: {item.quantity}</p>
-                    <p style={{ fontWeight: 700, color: 'var(--accent)', marginTop: 4 }}>{formatPrice(item.bookId.finalPrice)}</p>
+                    <p style={{ fontWeight: 700, color: 'var(--accent)', marginTop: 4 }}>{formatPrice(item.bookId?.finalPrice || 0)}</p>
                   </div>
                 </div>
               ))}

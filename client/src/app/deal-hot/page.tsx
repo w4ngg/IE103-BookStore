@@ -21,11 +21,11 @@ function DealHotContent() {
         const { data } = await bookApi.dealHot(page, 20); // pass page and limit
         // Because we updated the backend to return { data, pagination }, we handle it here
         if (data.data && data.pagination) {
-          setDealItems(data.data.map((d: any) => d.bookId));
+          setDealItems(data.data.map((d: any) => d.bookId).filter(Boolean));
           setPagination(data.pagination);
         } else {
           // Fallback if old format
-          setDealItems(data.map((d: any) => d.bookId));
+          setDealItems(data.map((d: any) => d.bookId).filter(Boolean));
           setPagination({ page: 1, totalPages: 1 });
         }
       } catch (error) {

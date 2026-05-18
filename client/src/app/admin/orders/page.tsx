@@ -19,8 +19,8 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   pending: ['pending', 'prepare_to_deliver', 'canceled'],
   prepare_to_deliver: ['prepare_to_deliver', 'delivering', 'canceled'],
   delivering: ['delivering', 'successful_delivery', 'unsuccessful_delivery'],
-  successful_delivery: ['successful_delivery', 'returned'],
-  unsuccessful_delivery: ['unsuccessful_delivery', 'returned'],
+  successful_delivery: ['successful_delivery'],
+  unsuccessful_delivery: ['unsuccessful_delivery'],
   canceled: ['canceled'],
   returned: ['returned'],
 };
