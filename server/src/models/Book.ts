@@ -8,7 +8,7 @@ export interface IBook extends Document {
   publisher?: string;
   publishingHouse?: string;
   categoryId: mongoose.Types.ObjectId;
-  coverType?: 'bi_mem' | 'bi_cung' | 'bi_gap';
+  coverType?: string;
   pages?: number;
   dimensions?: string;
   weightGrams?: number;
@@ -39,7 +39,7 @@ const bookSchema = new Schema<IBook>({
   publisher: String,
   publishingHouse: String,
   categoryId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
-  coverType: { type: String, enum: ['Bìa Mềm', 'Bìa Cứng', 'Bìa Gập','','Bộ Hộp','Bìa Da'] },
+  coverType: { type: String },
   pages: Number,
   dimensions: String,
   weightGrams: Number,
@@ -62,11 +62,7 @@ const bookSchema = new Schema<IBook>({
   timestamps: true,
 });
 
-// Auto-calculate finalPrice before save
-bookSchema.pre('save', function (next) {
-  this.finalPrice = Math.round(this.listPrice * (1 - this.discountPercent / 100));
-  next();
-});
+// finalPrice is now calculated by MongoDB Atlas Trigger
 
 bookSchema.index({ slug: 1 }, { unique: true });
 bookSchema.index({ isbn: 1 }, { unique: true });

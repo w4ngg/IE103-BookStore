@@ -73,12 +73,14 @@ router.post('/:bookId', auth, async (req: AuthRequest, res) => {
     const userId = req.user._id;
 
     if (!rating || rating < 1 || rating > 5) {
+      await session.abortTransaction();
       return res.status(400).json({ message: 'Rating không hợp lệ (1-5)' });
     }
 
     // Check if already reviewed
-    const existing = await Review.findOne({ bookId, userId });
+    const existing = await Review.findOne({ bookId, userId }).session(session);
     if (existing) {
+      await session.abortTransaction();
       return res.status(400).json({ message: 'Bạn đã đánh giá cuốn sách này rồi' });
     }
 
@@ -87,9 +89,10 @@ router.post('/:bookId', auth, async (req: AuthRequest, res) => {
       userId,
       status: 'successful_delivery',
       'items.bookId': bookId
-    });
+    }).session(session);
 
     if (!order) {
+      await session.abortTransaction();
       return res.status(403).json({ message: 'Bạn chỉ có thể đánh giá những sách đã mua và giao thành công' });
     }
 

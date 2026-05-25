@@ -38,7 +38,7 @@ const returnRequestSchema = new Schema<IReturnRequest>({
   timestamps: true,
 });
 
-returnRequestSchema.index({ orderId: 1 });
+returnRequestSchema.index({ orderId: 1 }, { unique: true });
 returnRequestSchema.index({ status: 1 });
 returnRequestSchema.index({ userId: 1 });
 

@@ -8,8 +8,10 @@ import Wallet from '../models/Wallet';
 import WalletTransaction from '../models/WalletTransaction';
 import ReturnRequest from '../models/ReturnRequest';
 import User from '../models/User';
+import FlashSale from '../models/FlashSale';
 import { auth, optionalAuth, AuthRequest } from '../middlewares/auth';
 import { generateOrderCode, getMembershipDiscount, isTierEligible, getTierFromPoints } from '../utils/helpers';
+import { applyFlashSale } from '../utils/flashSaleHelper';
 import rateLimit from 'express-rate-limit';
 
 const router = Router();
@@ -46,6 +48,9 @@ router.post('/checkout', optionalAuth, async (req: AuthRequest, res) => {
       return res.status(400).json({ message: 'Giỏ hàng trống' });
     }
 
+    // Apply flash sale prices before validation
+    await applyFlashSale(cart.items, (item) => item.bookId);
+
     // Validate stock and build order items
     const orderItems: any[] = [];
     let subtotal = 0; // A'
@@ -70,6 +75,7 @@ router.post('/checkout', optionalAuth, async (req: AuthRequest, res) => {
         discountPercent: book.discountPercent,
         finalPrice: book.finalPrice,
         costPrice: book.costPrice,
+        flashSaleId: book.flashSaleId || null,
         quantity: item.quantity,
         lineTotal,
       });
@@ -83,20 +89,36 @@ router.post('/checkout', optionalAuth, async (req: AuthRequest, res) => {
 
     const userTier = req.user?.membershipTier || 'than_thiet';
 
+    const checkVoucherEligibility = async (voucher: any) => {
+      if (!voucher || !voucher.isActive || new Date() < voucher.validFrom || new Date() > voucher.validTo) return false;
+      if (!isTierEligible(userTier, voucher.minMembershipTier)) return false;
+      if (voucher.totalQuantity && voucher.usedCount >= voucher.totalQuantity) return false;
+      
+      if (voucher.maxUsesPerUser && req.user) {
+        const usageCount = await Order.countDocuments({
+          userId: req.user._id,
+          status: { $ne: 'canceled' },
+          $or: [{ productVoucherId: voucher._id }, { shippingVoucherId: voucher._id }]
+        });
+        if (usageCount >= voucher.maxUsesPerUser) {
+           return false; // User has exceeded limit
+        }
+      }
+      return true;
+    };
+
     if (productVoucherCode) {
       const voucher = await Voucher.findOne({ code: productVoucherCode.toUpperCase(), type: 'product', isActive: true });
-      if (voucher && new Date() >= voucher.validFrom && new Date() <= voucher.validTo) {
-        if (isTierEligible(userTier, voucher.minMembershipTier) && subtotal >= voucher.minOrderValue) {
-          if (!voucher.totalQuantity || voucher.usedCount < voucher.totalQuantity) {
-            if (voucher.discountType === 'percent') {
-              productDiscount = Math.round(subtotal * voucher.discountValue / 100);
-              if (voucher.maxDiscountAmount) productDiscount = Math.min(productDiscount, voucher.maxDiscountAmount);
-            } else {
-              productDiscount = voucher.discountValue;
-            }
-            productVoucherId = voucher._id;
-          }
+      if (await checkVoucherEligibility(voucher) && subtotal >= voucher!.minOrderValue) {
+        if (voucher!.discountType === 'percent') {
+          productDiscount = Math.round(subtotal * voucher!.discountValue / 100);
+          if (voucher!.maxDiscountAmount) productDiscount = Math.min(productDiscount, voucher!.maxDiscountAmount);
+        } else {
+          productDiscount = voucher!.discountValue;
         }
+        productVoucherId = voucher!._id;
+      } else if (voucher) {
+        return res.status(400).json({ message: 'Voucher sản phẩm không hợp lệ, chưa đạt điều kiện hoặc đã hết lượt dùng' });
       }
     }
 
@@ -105,18 +127,16 @@ router.post('/checkout', optionalAuth, async (req: AuthRequest, res) => {
 
     if (shippingVoucherCode) {
       const voucher = await Voucher.findOne({ code: shippingVoucherCode.toUpperCase(), type: 'shipping', isActive: true });
-      if (voucher && new Date() >= voucher.validFrom && new Date() <= voucher.validTo) {
-        if (isTierEligible(userTier, voucher.minMembershipTier) && A >= voucher.minOrderValue) {
-          if (!voucher.totalQuantity || voucher.usedCount < voucher.totalQuantity) {
-            if (voucher.discountType === 'percent') {
-              shippingDiscount = Math.round(shippingFee * voucher.discountValue / 100);
-              if (voucher.maxDiscountAmount) shippingDiscount = Math.min(shippingDiscount, voucher.maxDiscountAmount);
-            } else {
-              shippingDiscount = Math.min(voucher.discountValue, shippingFee);
-            }
-            shippingVoucherId = voucher._id;
-          }
+      if (await checkVoucherEligibility(voucher) && A >= voucher!.minOrderValue) {
+        if (voucher!.discountType === 'percent') {
+          shippingDiscount = Math.round(shippingFee * voucher!.discountValue / 100);
+          if (voucher!.maxDiscountAmount) shippingDiscount = Math.min(shippingDiscount, voucher!.maxDiscountAmount);
+        } else {
+          shippingDiscount = Math.min(voucher!.discountValue, shippingFee);
         }
+        shippingVoucherId = voucher!._id;
+      } else if (voucher) {
+        return res.status(400).json({ message: 'Voucher vận chuyển không hợp lệ, chưa đạt điều kiện hoặc đã hết lượt dùng' });
       }
     }
 
@@ -170,11 +190,12 @@ router.post('/checkout', optionalAuth, async (req: AuthRequest, res) => {
             { session }
           );
 
+          const userWallet = await Wallet.findOne({ userId: req.user._id }).session(session);
           if (walletBonusUsed > 0) {
-            await WalletTransaction.create([{ walletId: (await Wallet.findOne({ userId: req.user._id }))!._id, type: 'spend_bonus', amount: -walletBonusUsed, referenceId: orderId.toString(), description: 'Thanh toán đơn hàng' }], { session });
+            await WalletTransaction.create([{ walletId: userWallet!._id, type: 'spend_bonus', amount: -walletBonusUsed, referenceId: orderId.toString(), description: 'Thanh toán đơn hàng' }], { session });
           }
           if (walletPrincipalUsed > 0) {
-            await WalletTransaction.create([{ walletId: (await Wallet.findOne({ userId: req.user._id }))!._id, type: 'spend_principal', amount: -walletPrincipalUsed, referenceId: orderId.toString(), description: 'Thanh toán đơn hàng' }], { session });
+            await WalletTransaction.create([{ walletId: userWallet!._id, type: 'spend_principal', amount: -walletPrincipalUsed, referenceId: orderId.toString(), description: 'Thanh toán đơn hàng' }], { session });
           }
         }
 
@@ -208,16 +229,44 @@ router.post('/checkout', optionalAuth, async (req: AuthRequest, res) => {
 
         createdOrder = order;
 
-        // Bước 3: Trừ tồn kho
+        // Bước 3: Trừ tồn kho và tăng lượt bán Flash Sale (nếu có) với kiểm tra Race Condition
         for (const item of orderItems) {
-          await Book.findByIdAndUpdate(item.bookId, {
-            $inc: { stockQuantity: -item.quantity, soldQuantity: item.quantity },
-          }, { session });
+          const updatedBook = await Book.findOneAndUpdate(
+            { _id: item.bookId, stockQuantity: { $gte: item.quantity } },
+            { $inc: { stockQuantity: -item.quantity, soldQuantity: item.quantity } },
+            { session, new: true }
+          );
+
+          if (!updatedBook) {
+            throw new Error(`Sản phẩm "${item.bookTitle}" đã hết hàng hoặc không đủ số lượng trong kho.`);
+          }
+
+          if (item.flashSaleId) {
+            await FlashSale.findOneAndUpdate(
+              { _id: item.flashSaleId, "items.bookId": item.bookId },
+              { $inc: { "items.$.soldCount": item.quantity } },
+              { session }
+            );
+          }
         }
 
-        // Bước 4: Tăng lượt sử dụng voucher
-        if (productVoucherId) await Voucher.findByIdAndUpdate(productVoucherId, { $inc: { usedCount: 1 } }, { session });
-        if (shippingVoucherId) await Voucher.findByIdAndUpdate(shippingVoucherId, { $inc: { usedCount: 1 } }, { session });
+        // Bước 4: Tăng lượt sử dụng voucher với kiểm tra Race Condition
+        const checkAndIncVoucher = async (vId: mongoose.Types.ObjectId, vName: string) => {
+          const v = await Voucher.findById(vId).session(session);
+          if (v && v.totalQuantity) {
+            const updated = await Voucher.findOneAndUpdate(
+              { _id: vId, usedCount: { $lt: v.totalQuantity } },
+              { $inc: { usedCount: 1 } },
+              { session }
+            );
+            if (!updated) throw new Error(`Voucher ${vName} đã hết lượt sử dụng.`);
+          } else if (v) {
+            await Voucher.findByIdAndUpdate(vId, { $inc: { usedCount: 1 } }, { session });
+          }
+        };
+
+        if (productVoucherId) await checkAndIncVoucher(productVoucherId, 'sản phẩm');
+        if (shippingVoucherId) await checkAndIncVoucher(shippingVoucherId, 'vận chuyển');
 
         // Bước 5: Xóa giỏ hàng
         cart.items = [];
@@ -370,12 +419,13 @@ router.post('/:id/cancel', optionalAuth, async (req: AuthRequest, res) => {
         }
 
         // Bước 3: Cập nhật trạng thái đơn hàng
+        const oldStatus = order.status;
         order.status = 'canceled';
         order.refundAmount = refundAmount;
         order.refundedAt = refundAmount > 0 ? new Date() : undefined;
         if (refundAmount > 0) order.paymentStatus = 'refunded';
         order.statusHistory.push({
-          fromStatus: order.status,
+          fromStatus: oldStatus,
           toStatus: 'canceled',
           note: refundAmount > 0 ? `Hoàn tiền ${refundAmount.toLocaleString()}đ` : 'Hủy đơn COD',
           changedAt: new Date(),
@@ -434,6 +484,9 @@ router.post('/:id/return', optionalAuth, async (req: AuthRequest, res) => {
 
     res.status(201).json({ message: 'Gửi yêu cầu trả hàng thành công', returnRequest: returnReq });
   } catch (error: any) {
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'Đã có yêu cầu trả hàng cho đơn này' });
+    }
     res.status(500).json({ message: 'Lỗi server', error: error.message });
   }
 });

@@ -93,17 +93,12 @@ router.post('/bulk', async (req, res) => {
       const baseSlug = item.slug || slugify(item.title, { lower: true, strict: true });
       const uniqueSuffix = Math.random().toString(36).substring(2, 8);
       
-      const listPrice = Number(item.listPrice) || 0;
-      const discountPercent = Number(item.discountPercent) || 0;
-      const finalPrice = Math.round(listPrice * (1 - discountPercent / 100));
-
       return {
         ...item,
         isbn: String(item.isbn).trim(),
         slug: `${baseSlug}-${uniqueSuffix}`, // Prevent slug collisions
         stockQuantity: 0, // Force 0
         costPrice: 0, // Force 0
-        finalPrice, // Pre-calculate for insertMany
       };
     });
 
@@ -146,10 +141,21 @@ router.put('/:id', async (req, res) => {
     // Xử lý giá trị rỗng từ form gửi lên (tránh lỗi enum)
     if (req.body.coverType === '') req.body.coverType = undefined;
 
-    // Cập nhật dữ liệu mới vào book
-    Object.assign(book, req.body);
+    // Chỉ cho phép update các trường an toàn (whitelist)
+    const allowedUpdates = [
+      'title', 'author', 'publisher', 'publishedYear', 'translator',
+      'language', 'weight', 'dimensions', 'pageCount', 'coverType',
+      'categoryId', 'description', 'listPrice', 'discountPercent',
+      'isbn', 'slug', 'isActive', 'coverImageUrl', 'images'
+    ];
     
-    // Gọi .save() để trigger Mongoose pre('save') hook (tính lại finalPrice)
+    allowedUpdates.forEach(field => {
+      if (req.body[field] !== undefined) {
+        (book as any)[field] = req.body[field];
+      }
+    });
+    
+    // Gọi .save() để lưu (finalPrice sẽ do Atlas Trigger tính)
     await book.save();
     
     await logAdminAction(req, 'UPDATE_BOOK', 'Book', book._id, null, { title: book.title, updates: req.body });

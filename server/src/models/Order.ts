@@ -58,11 +58,11 @@ export interface IOrder extends Document {
 
 const orderItemSchema = new Schema<IOrderItem>({
   bookId: { type: Schema.Types.ObjectId, ref: 'Book', required: true },
-  bookTitle: String,
+  bookTitle: { type: String, required: true },
   bookCoverUrl: String,
-  listPrice: Number,
+  listPrice: { type: Number, required: true },
   discountPercent: Number,
-  finalPrice: Number,
+  finalPrice: {type: Number, required: true},
   costPrice: Number,
   flashSaleId: { type: Schema.Types.ObjectId, ref: 'FlashSale', default: null },
   quantity: { type: Number, required: true, min: 1 },

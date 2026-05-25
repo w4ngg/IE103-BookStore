@@ -6,34 +6,7 @@ import { optionalAuth, AuthRequest } from '../middlewares/auth';
 
 const router = Router();
 
-// Helper: Tự động ghi đè giá sách nếu đang có Flash Sale diễn ra
-async function applyFlashSale(books: any[]) {
-  if (!books || books.length === 0) return books;
-  const now = new Date();
-  const activeSale = await FlashSale.findOne({
-    isActive: true,
-    startTime: { $lte: now },
-    endTime: { $gte: now },
-  });
-  if (!activeSale) return books;
-  
-  const saleMap = new Map();
-  for (const item of activeSale.items) {
-    saleMap.set(item.bookId.toString(), item);
-  }
-
-  return books.map(b => {
-    const saleItem = saleMap.get(b._id.toString());
-    if (saleItem) {
-      b.finalPrice = saleItem.salePrice;
-      if (b.listPrice > 0) {
-        b.discountPercent = Math.round(((b.listPrice - saleItem.salePrice) / b.listPrice) * 100);
-      }
-      b.isFlashSale = true;
-    }
-    return b;
-  });
-}
+import { applyFlashSale } from '../utils/flashSaleHelper';
 
 // GET /api/books — paginated list with filters
 router.get('/', async (req, res) => {
@@ -247,9 +220,10 @@ router.get('/recommendations', optionalAuth, async (req: AuthRequest, res) => {
     let categoryIds: string[] = [];
     let source = 'history';
 
-    // 1. Lấy 5 lượt click gần nhất của user nếu đã đăng nhập
-    if (req.user) {
-      const history = await BookClickHistory.find({ userId: req.user._id })
+    // 1. Lấy 5 lượt click gần nhất của user hoặc guest session
+    const historyQuery = req.user ? { userId: req.user._id } : (req.sessionToken ? { sessionToken: req.sessionToken } : null);
+    if (historyQuery) {
+      const history = await BookClickHistory.find(historyQuery)
         .sort({ clickedAt: -1 })
         .limit(5)
         .populate('bookId')
@@ -327,13 +301,16 @@ router.get('/:slug', async (req, res) => {
       return res.status(404).json({ message: 'Sách không tồn tại' });
     }
 
-    // Build breadcrumb từ danh mục sách
+    // Build breadcrumb từ danh mục sách in-memory để tránh N+1 Query
     const breadcrumb: { _id: string; name: string; slug: string }[] = [];
     if (book.categoryId) {
       const Category = (await import('../models/Category')).default;
+      const allCategories = await Category.find({ isActive: true }).lean();
+      const catMap = new Map(allCategories.map(c => [c._id.toString(), c]));
+      
       let catId = typeof book.categoryId === 'object' ? (book.categoryId as any)._id : book.categoryId;
       while (catId) {
-        const cat = await Category.findById(catId).select('name slug parentId');
+        const cat = catMap.get(catId.toString());
         if (!cat) break;
         breadcrumb.unshift({ _id: cat._id.toString(), name: cat.name, slug: cat.slug });
         catId = cat.parentId || null;

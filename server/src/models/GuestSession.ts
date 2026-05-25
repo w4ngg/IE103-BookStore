@@ -6,7 +6,6 @@ export interface IGuestSession extends Document {
   email?: string;
   fullName?: string;
   address?: string;
-  clickHistory: { bookId: mongoose.Types.ObjectId; clickedAt: Date }[];
   expiresAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -21,10 +20,6 @@ const guestSessionSchema = new Schema<IGuestSession>({
   email: { type: String, default: null },
   fullName: String,
   address: String,
-  clickHistory: [{
-    bookId: { type: Schema.Types.ObjectId, ref: 'Book' },
-    clickedAt: { type: Date, default: Date.now },
-  }],
   expiresAt: {
     type: Date,
     required: true,

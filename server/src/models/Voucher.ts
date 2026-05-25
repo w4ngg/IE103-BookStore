@@ -11,6 +11,7 @@ export interface IVoucher extends Document {
   minOrderValue: number;
   minMembershipTier: 'than_thiet' | 'bac' | 'vang' | 'kim_cuong';
   totalQuantity?: number;
+  maxUsesPerUser?: number;
   usedCount: number;
   isPublic: boolean;
   isActive: boolean;
@@ -36,6 +37,7 @@ const voucherSchema = new Schema<IVoucher>({
     default: 'than_thiet',
   },
   totalQuantity: { type: Number, default: null },
+  maxUsesPerUser: { type: Number, default: null },
   usedCount: { type: Number, default: 0 },
   isPublic: { type: Boolean, default: true },
   isActive: { type: Boolean, default: true },

@@ -80,14 +80,25 @@ router.post('/deposit', auth, async (req: AuthRequest, res) => {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        // Bước 1: Tăng usedCount voucher (đã tính toán xong, chỉ ghi)
+        // Bước 1: Tăng usedCount voucher (kèm check Race Condition)
         if (promoCode) {
           const Voucher = (await import('../models/Voucher')).default;
-          await Voucher.findOneAndUpdate(
-            { code: promoCode.toUpperCase().trim(), type: 'wallet_deposit' },
+          let query: any = { code: promoCode.toUpperCase().trim(), type: 'wallet_deposit' };
+          
+          // Chống race condition: chỉ update nếu usedCount < totalQuantity
+          if (voucher && voucher.totalQuantity !== null) {
+             query.usedCount = { $lt: voucher.totalQuantity };
+          }
+
+          const updatedVoucher = await Voucher.findOneAndUpdate(
+            query,
             { $inc: { usedCount: 1 } },
             { session }
           );
+
+          if (!updatedVoucher) {
+            throw new Error('Mã khuyến mãi vừa hết lượt sử dụng trong tích tắc. Vui lòng thử lại!');
+          }
         }
 
         // Bước 2: Cập nhật số dư ví

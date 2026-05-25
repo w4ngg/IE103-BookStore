@@ -2,6 +2,7 @@ import { Router } from 'express';
 import Cart from '../models/Cart';
 import Book from '../models/Book';
 import { optionalAuth, AuthRequest } from '../middlewares/auth';
+import { applyFlashSale } from '../utils/flashSaleHelper';
 
 const router = Router();
 
@@ -35,6 +36,7 @@ router.get('/', optionalAuth, async (req: AuthRequest, res) => {
     if (!cart) return res.json({ items: [] });
 
     await cart.populate('items.bookId');
+    await applyFlashSale(cart.items, (item) => item.bookId);
     res.json(cart);
   } catch (error: any) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });
@@ -68,6 +70,7 @@ router.post('/items', optionalAuth, async (req: AuthRequest, res) => {
 
     await cart.save();
     await cart.populate('items.bookId');
+    await applyFlashSale(cart.items, (item) => item.bookId);
     res.json(cart);
   } catch (error: any) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });
@@ -96,6 +99,7 @@ router.patch('/items/:bookId', optionalAuth, async (req: AuthRequest, res) => {
 
     await cart.save();
     await cart.populate('items.bookId');
+    await applyFlashSale(cart.items, (item) => item.bookId);
     res.json(cart);
   } catch (error: any) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });
@@ -111,6 +115,7 @@ router.delete('/items/:bookId', optionalAuth, async (req: AuthRequest, res) => {
     cart.items = cart.items.filter(i => i.bookId.toString() !== req.params.bookId);
     await cart.save();
     await cart.populate('items.bookId');
+    await applyFlashSale(cart.items, (item) => item.bookId);
     res.json(cart);
   } catch (error: any) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });

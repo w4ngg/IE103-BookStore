@@ -35,33 +35,38 @@ router.get('/:slug', async (req, res) => {
       return res.status(404).json({ message: 'Danh mục không tồn tại' });
     }
 
-    // Build breadcrumb — đi ngược từ con lên cha
+    // Load all categories to RAM to prevent N+1 queries (Category tree is usually small)
+    const allCategories = await Category.find({ isActive: true }).lean();
+    const catMap = new Map(allCategories.map(c => [c._id.toString(), c]));
+
+    // Build breadcrumb — đi ngược từ con lên cha in-memory
     const breadcrumb: { _id: string; name: string; slug: string }[] = [];
-    let current = category;
+    let current: any = category.toObject();
     while (current) {
       breadcrumb.unshift({ _id: current._id.toString(), name: current.name, slug: current.slug });
       if (current.parentId) {
-        current = await Category.findById(current.parentId);
+        current = catMap.get(current.parentId.toString());
       } else {
         break;
       }
     }
 
-    // Get direct children
-    const children = await Category.find({ parentId: category._id, isActive: true }).sort({ sortOrder: 1 });
+    // Get direct children in-memory
+    const children = allCategories
+      .filter(c => c.parentId?.toString() === category._id.toString())
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
 
-    // Get ALL descendant IDs (đệ quy) for book querying
-    const getAllDescendantIds = async (parentId: any): Promise<any[]> => {
-      const kids = await Category.find({ parentId, isActive: true }).select('_id');
-      let ids = kids.map(k => k._id);
+    // Get ALL descendant IDs (đệ quy) for book querying in-memory
+    const getAllDescendantIdsMemory = (parentIdStr: string): string[] => {
+      const kids = allCategories.filter(c => c.parentId?.toString() === parentIdStr);
+      let ids = kids.map(k => k._id.toString());
       for (const kid of kids) {
-        const grandKids = await getAllDescendantIds(kid._id);
-        ids = ids.concat(grandKids);
+        ids = ids.concat(getAllDescendantIdsMemory(kid._id.toString()));
       }
       return ids;
     };
-    const descendantIds = await getAllDescendantIds(category._id);
-    const allIds = [category._id, ...descendantIds];
+    const descendantIds = getAllDescendantIdsMemory(category._id.toString());
+    const allIds = [category._id.toString(), ...descendantIds];
 
     res.json({
       category: { ...category.toObject(), children },

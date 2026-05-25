@@ -30,8 +30,8 @@ const NAV = [
   },
   {
     label: 'Khách hàng', icon: <Users size={18} />, children: [
-      { label: 'Người dùng', href: '/admin/customers/users' },
-      { label: 'Khách vãng lai', href: '/admin/customers/guests' },
+      { label: 'Người dùng', href: '/admin/customers' },
+      { label: 'Khách vãng lai', href: '#' },
     ]
   },
   { label: 'Trả hàng', href: '/admin/returns', icon: <RotateCcw size={18} /> },

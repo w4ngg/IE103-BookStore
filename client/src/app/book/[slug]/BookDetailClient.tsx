@@ -94,7 +94,7 @@ export default function BookDetailClient({ initialBook, initialBreadcrumb = [], 
   };
 
   if (!book) return null;
-  const currentPrice = flashSale ? flashSale.salePrice : Math.round(book.listPrice * (1 - (book.discountPercent || 0) / 100));
+  const currentPrice = flashSale ? flashSale.salePrice : (book.finalPrice || book.listPrice);
 
   return (
     <div className="container-main" style={{ paddingTop: 40, paddingBottom: 80 }}>

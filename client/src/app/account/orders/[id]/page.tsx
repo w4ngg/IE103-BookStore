@@ -219,7 +219,7 @@ export default function OrderDetailPage() {
               <div>
                 <label className="label">Lý do trả hàng</label>
                 <select className="input" value={returnForm.reasonType} onChange={e => setReturnForm({ ...returnForm, reasonType: e.target.value })}>
-                  <option value="damaged">Hàng bị hư hỏng/lỗi</option>
+                  <option value="defective">Hàng bị hư hỏng/lỗi</option>
                   <option value="wrong_item">Giao sai sản phẩm</option>
                   <option value="missing_item">Thiếu sản phẩm</option>
                   <option value="other">Lý do khác</option>

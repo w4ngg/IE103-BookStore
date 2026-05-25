@@ -11,8 +11,8 @@ export interface IWallet extends Document {
 
 const walletSchema = new Schema<IWallet>({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  principalBalance: { type: Number, default: 0 },
-  bonusBalance: { type: Number, default: 0 },
+  principalBalance: { type: Number, default: 0, min: 0 },
+  bonusBalance: { type: Number, default: 0, min: 0 },
 }, {
   timestamps: true,
   toJSON: { virtuals: true },

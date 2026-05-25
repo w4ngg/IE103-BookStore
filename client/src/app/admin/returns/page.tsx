@@ -51,6 +51,7 @@ export default function AdminReturnsPage() {
     defective: 'Hàng bị hư hỏng/lỗi',
     wrong_item: 'Giao sai sản phẩm',
     damaged_shipping: 'Hư hỏng do vận chuyển',
+    missing_item: "Thiếu sản phẩm",
     changed_mind: 'Đổi ý',
     other: 'Lý do khác'
   };

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import User from '../models/User';
 import Address from '../models/Address';
 import { auth, AuthRequest } from '../middlewares/auth';
@@ -35,9 +36,18 @@ router.get('/addresses', auth, async (req: AuthRequest, res) => {
 router.post('/addresses', auth, async (req: AuthRequest, res) => {
   try {
     const { label, recipientName, phone, province, district, ward, streetAddress, isDefault } = req.body;
-    if (isDefault) await Address.updateMany({ userId: req.user._id }, { isDefault: false });
-    const address = await Address.create({ userId: req.user._id, label, recipientName, phone, province, district, ward, streetAddress, isDefault: isDefault || false });
-    res.status(201).json(address);
+    let addressDoc: any;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        if (isDefault) await Address.updateMany({ userId: req.user._id }, { isDefault: false }, { session });
+        const [address] = await Address.create([{ userId: req.user._id, label, recipientName, phone, province, district, ward, streetAddress, isDefault: isDefault || false }], { session });
+        addressDoc = address;
+      });
+    } finally {
+      await session.endSession();
+    }
+    res.status(201).json(addressDoc);
   } catch (error: any) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });
   }
@@ -46,10 +56,19 @@ router.post('/addresses', auth, async (req: AuthRequest, res) => {
 // PUT /api/user/addresses/:id
 router.put('/addresses/:id', auth, async (req: AuthRequest, res) => {
   try {
-    if (req.body.isDefault) await Address.updateMany({ userId: req.user._id }, { isDefault: false });
-    const address = await Address.findOneAndUpdate({ _id: req.params.id, userId: req.user._id }, req.body, { new: true });
-    if (!address) return res.status(404).json({ message: 'Địa chỉ không tồn tại' });
-    res.json(address);
+    let addressDoc: any;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        if (req.body.isDefault) await Address.updateMany({ userId: req.user._id }, { isDefault: false }, { session });
+        addressDoc = await Address.findOneAndUpdate({ _id: req.params.id, userId: req.user._id }, req.body, { new: true, session });
+      });
+    } finally {
+      await session.endSession();
+    }
+    
+    if (!addressDoc) return res.status(404).json({ message: 'Địa chỉ không tồn tại' });
+    res.json(addressDoc);
   } catch (error: any) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });
   }

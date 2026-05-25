@@ -80,6 +80,11 @@ router.patch('/:id/status', async (req: AuthRequest, res) => {
         order.status = status;
         order.statusHistory.push({ fromStatus: oldStatus, toStatus: status, changedBy: req.user._id, note, changedAt: new Date() });
 
+        // Nếu thanh toán COD và giao thành công -> Đánh dấu là đã thu tiền
+        if (status === 'successful_delivery' && order.paymentMethod === 'cod' && order.paymentStatus !== 'paid') {
+          order.paymentStatus = 'paid';
+        }
+
         // Nếu giao thành công → cộng điểm thành viên
         if (status === 'successful_delivery' && order.userId) {
           const pointsEarned = Math.floor(order.totalAmount / 10000);

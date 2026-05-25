@@ -1,11 +1,17 @@
-// Helper to generate order code: DH + YYYYMMDD + 3-digit sequence
+// Helper to generate order code: DH + YYYYMMDD + 5 random uppercase chars
 export const generateOrderCode = (): string => {
   const now = new Date();
-  const dateStr = now.getFullYear().toString() +
+  const dateStr = now.getFullYear().toString().substring(2) +
     String(now.getMonth() + 1).padStart(2, '0') +
     String(now.getDate()).padStart(2, '0');
-  const rand = Math.floor(Math.random() * 900) + 100;
-  return `DH${dateStr}${rand}`;
+  
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let randStr = '';
+  for (let i = 0; i < 5; i++) {
+    randStr += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  
+  return `DH${dateStr}${randStr}`;
 };
 
 // Membership tier thresholds

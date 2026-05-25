@@ -1,14 +1,23 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import Wallet from '../models/Wallet';
 import { auth, AuthRequest } from '../middlewares/auth';
+import rateLimit from 'express-rate-limit';
 
 const router = Router();
 
+// Rate limiter for auth routes to prevent brute-force attacks
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // Limit each IP to 5 requests per `window` (here, per 15 minutes)
+  message: { message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.' },
+});
+
 // POST /api/auth/register
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
   try {
     const { phone, password, fullName, preferences } = req.body;
 
@@ -22,55 +31,68 @@ router.post('/register', async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await User.create({
-      phone,
-      passwordHash,
-      fullName,
-      preferences: preferences || [],
-    });
+    let userDoc: any;
+    
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const [user] = await User.create([{
+          phone,
+          passwordHash,
+          fullName,
+          preferences: preferences || [],
+        }], { session });
 
-    // Auto-create wallet for new user
-    await Wallet.create({ userId: user._id });
+        // Auto-create wallet for new user
+        await Wallet.create([{ userId: user._id }], { session });
 
-    // Generate tokens
+        // Generate refresh token
+        const refreshToken = jwt.sign(
+          { userId: user._id },
+          process.env.JWT_REFRESH_SECRET!,
+          { expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN || '7d') as any }
+        );
+
+        user.refreshToken = refreshToken;
+        await user.save({ session });
+        userDoc = user;
+
+        // -------------------------------------------------------------
+        // CART MERGE LOGIC: Merge guest cart into user cart
+        // -------------------------------------------------------------
+        const sessionToken = req.headers['x-session-token'] as string | undefined;
+        if (sessionToken) {
+          const Cart = (await import('../models/Cart')).default;
+          const guestCart = await Cart.findOne({ sessionToken, userId: null }).session(session);
+          if (guestCart && guestCart.items.length > 0) {
+            guestCart.userId = user._id as any;
+            guestCart.sessionToken = undefined;
+            await guestCart.save({ session });
+          }
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    // Generate access token outside transaction
     const accessToken = jwt.sign(
-      { userId: user._id, role: user.role },
+      { userId: userDoc._id, role: userDoc.role },
       process.env.JWT_SECRET!,
       { expiresIn: (process.env.JWT_EXPIRES_IN || '15m') as any }
     );
-    const refreshToken = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_REFRESH_SECRET!,
-      { expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN || '7d') as any }
-    );
-
-    user.refreshToken = refreshToken;
-    await user.save();
-    // -------------------------------------------------------------
-    // CART MERGE LOGIC: Merge guest cart into user cart
-    // -------------------------------------------------------------
-    const sessionToken = req.headers['x-session-token'] as string | undefined;
-    if (sessionToken) {
-      const Cart = (await import('../models/Cart')).default;
-      const guestCart = await Cart.findOne({ sessionToken, userId: null });
-      if (guestCart && guestCart.items.length > 0) {
-        guestCart.userId = user._id as any;
-        guestCart.sessionToken = undefined;
-        await guestCart.save();
-      }
-    }
 
     res.status(201).json({
       message: 'Đăng ký thành công',
       user: {
-        _id: user._id,
-        phone: user.phone,
-        fullName: user.fullName,
-        role: user.role,
-        membershipTier: user.membershipTier,
+        _id: userDoc._id,
+        phone: userDoc.phone,
+        fullName: userDoc.fullName,
+        role: userDoc.role,
+        membershipTier: userDoc.membershipTier,
       },
       accessToken,
-      refreshToken,
+      refreshToken: userDoc.refreshToken,
     });
   } catch (error: any) {
     res.status(500).json({ message: 'Lỗi server', error: error.message });
@@ -78,7 +100,7 @@ router.post('/register', async (req, res) => {
 });
 
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     const { phone, password } = req.body;
 
@@ -107,35 +129,42 @@ router.post('/login', async (req, res) => {
       { expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN || '7d') as any }
     );
 
-    user.refreshToken = refreshToken;
-    await user.save();
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        user.refreshToken = refreshToken;
+        await user.save({ session });
 
-    // -------------------------------------------------------------
-    // CART MERGE LOGIC: Merge guest cart into user cart
-    // -------------------------------------------------------------
-    const sessionToken = req.headers['x-session-token'] as string | undefined;
-    if (sessionToken) {
-      const Cart = (await import('../models/Cart')).default;
-      const guestCart = await Cart.findOne({ sessionToken, userId: null });
-      if (guestCart && guestCart.items.length > 0) {
-        let userCart = await Cart.findOne({ userId: user._id });
-        if (!userCart) {
-          guestCart.userId = user._id as any;
-          guestCart.sessionToken = undefined;
-          await guestCart.save();
-        } else {
-          for (const guestItem of guestCart.items) {
-            const existingItem = userCart.items.find(i => i.bookId.toString() === guestItem.bookId.toString());
-            if (existingItem) {
-              existingItem.quantity += guestItem.quantity;
+        // -------------------------------------------------------------
+        // CART MERGE LOGIC: Merge guest cart into user cart
+        // -------------------------------------------------------------
+        const sessionToken = req.headers['x-session-token'] as string | undefined;
+        if (sessionToken) {
+          const Cart = (await import('../models/Cart')).default;
+          const guestCart = await Cart.findOne({ sessionToken, userId: null }).session(session);
+          if (guestCart && guestCart.items.length > 0) {
+            let userCart = await Cart.findOne({ userId: user._id }).session(session);
+            if (!userCart) {
+              guestCart.userId = user._id as any;
+              guestCart.sessionToken = undefined;
+              await guestCart.save({ session });
             } else {
-              userCart.items.push(guestItem);
+              for (const guestItem of guestCart.items) {
+                const existingItem = userCart.items.find(i => i.bookId.toString() === guestItem.bookId.toString());
+                if (existingItem) {
+                  existingItem.quantity += guestItem.quantity;
+                } else {
+                  userCart.items.push(guestItem);
+                }
+              }
+              await userCart.save({ session });
+              await Cart.deleteOne({ _id: guestCart._id }).session(session);
             }
           }
-          await userCart.save();
-          await Cart.deleteOne({ _id: guestCart._id });
         }
-      }
+      });
+    } finally {
+      await session.endSession();
     }
 
     res.json({
