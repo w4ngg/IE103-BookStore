@@ -7,7 +7,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 async function resetBooks() {
-  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/bookstore';
+  const uri = process.env.MONGODB_URI || 'mongodb+srv://23521294_db_user:root@cluster0.yqupbsg.mongodb.net/bookstore';
   await mongoose.connect(uri);
   console.log('✅ Connected to MongoDB');
 

@@ -14,7 +14,7 @@ import Review from '../models/Review';
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/bookstore';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://23521294_db_user:root@cluster0.yqupbsg.mongodb.net/bookstore';
 
 const seedData = async () => {
   try {
