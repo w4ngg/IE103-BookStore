@@ -5,7 +5,7 @@ import HomeClient from './HomeClient';
 // Google bot sẽ đọc được: Sách bán chạy, Danh mục, Deal Hot, Sách mới
 // =====================================================
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
 async function fetchJSON(url: string) {
   try {

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import Wallet from '../models/Wallet';
 import WalletTransaction from '../models/WalletTransaction';
+import Voucher from '../models/Voucher';
 import { auth, AuthRequest } from '../middlewares/auth';
 
 const router = Router();
@@ -41,10 +42,10 @@ router.post('/deposit', auth, async (req: AuthRequest, res) => {
     let appliedPromoDesc = '';
     let promoRefId: string | null = null;
     const mockVnpayTx = `VNP_${Date.now()}`;
+    let voucher: any = null;
 
     if (promoCode) {
-      const Voucher = (await import('../models/Voucher')).default;
-      const voucher = await Voucher.findOne({ code: promoCode.toUpperCase().trim(), type: 'wallet_deposit', isActive: true });
+      voucher = await Voucher.findOne({ code: promoCode.toUpperCase().trim(), type: 'wallet_deposit', isActive: true });
       
       if (!voucher) return res.status(400).json({ message: 'Mã khuyến mãi không hợp lệ' });
       if (now < voucher.validFrom || now > voucher.validTo) return res.status(400).json({ message: 'Mã khuyến mãi đã hết hạn hoặc chưa có hiệu lực' });
@@ -82,7 +83,6 @@ router.post('/deposit', auth, async (req: AuthRequest, res) => {
       await session.withTransaction(async () => {
         // Bước 1: Tăng usedCount voucher (kèm check Race Condition)
         if (promoCode) {
-          const Voucher = (await import('../models/Voucher')).default;
           let query: any = { code: promoCode.toUpperCase().trim(), type: 'wallet_deposit' };
           
           // Chống race condition: chỉ update nếu usedCount < totalQuantity

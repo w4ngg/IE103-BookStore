@@ -6,7 +6,7 @@ import BookDetailClient from './BookDetailClient';
 // Google bot sẽ đọc được: Tên sách, Tác giả, Giá, Mô tả
 // =====================================================
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
 async function getBookData(slug: string) {
   try {

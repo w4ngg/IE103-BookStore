@@ -10,7 +10,7 @@ import { notFound } from 'next/navigation';
 // → Gửi HTML hoàn chỉnh về trình duyệt (có nội dung sẵn, SEO tốt).
 // =====================================================
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
 // Fetch dữ liệu category + sách (chạy trên Server)
 async function getCategoryData(slug: string) {

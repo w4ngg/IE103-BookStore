@@ -3,10 +3,14 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://23521294_db_user:root@cluster0.yqupbsg.mongodb.net/bookstore';
+const MONGODB_URI = process.env.MONGODB_URI;
 
 export const connectDB = async (): Promise<void> => {
   try {
+    if (!MONGODB_URI) {
+      throw new Error('Missing required environment variable MONGODB_URI');
+    }
+
     await mongoose.connect(MONGODB_URI);
     console.log('✅ MongoDB connected successfully');
   } catch (error) {
