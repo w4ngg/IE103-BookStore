@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Zap, ChevronRight, TrendingUp, BookOpen, Flame, Star, ShoppingCart, Sparkles } from 'lucide-react';
-import { bookApi, categoryApi, cartApi } from '@/lib/api';
-import { formatPrice } from '@/lib/constants';
+import { Zap, ChevronRight, TrendingUp, BookOpen, Flame, ShoppingCart, Sparkles } from 'lucide-react';
+import { bookApi, cartApi } from '@/lib/api';
+import { BOOK_IMAGE_FALLBACK, formatPrice } from '@/lib/constants';
 import ProductCard from '@/components/ProductCard';
 import { useCartStore } from '@/lib/store';
 import toast from 'react-hot-toast';
@@ -170,7 +170,7 @@ export default function HomeClient({ initialFlashSale, initialBestsellers, initi
                         <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', height: '100%' }}>
                           <div style={{ position: 'relative', aspectRatio: '2/3', marginBottom: 10, borderRadius: 10, overflow: 'hidden', background: 'var(--bg-primary)' }}>
                             {book.coverImageUrl
-                              ? <img src={book.coverImageUrl} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              ? <img src={book.coverImageUrl} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { if (e.currentTarget.src !== BOOK_IMAGE_FALLBACK) e.currentTarget.src = BOOK_IMAGE_FALLBACK; }} />
                               : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: 30 }}>📚</div>}
                             <span className="badge badge-flash" style={{ position: 'absolute', top: 6, left: 6 }}>
                               -{item.discountPercent || Math.round((1 - item.salePrice / book.listPrice) * 100)}%

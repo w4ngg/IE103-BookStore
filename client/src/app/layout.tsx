@@ -2,13 +2,16 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from 'react-hot-toast';
 import Header from '@/components/Header';
+import { getCategories } from '@/lib/serverApi';
 
 export const metadata: Metadata = {
   title: 'BookStore — Thiên đường sách trực tuyến',
   description: 'Mua sách online giá tốt, giao hàng nhanh, nhiều ưu đãi hấp dẫn.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const categories = await getCategories();
+
   return (
     <html lang="vi" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
@@ -16,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
       <body>
-        <Header />
+        <Header initialCategories={categories} />
         <main style={{ minHeight: 'calc(100vh - 72px)', paddingTop: '72px' }}>
           {children}
         </main>

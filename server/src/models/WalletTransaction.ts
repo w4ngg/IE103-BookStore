@@ -26,5 +26,15 @@ const walletTransactionSchema = new Schema<IWalletTransaction>({
 
 walletTransactionSchema.index({ walletId: 1, createdAt: -1 });
 walletTransactionSchema.index({ type: 1 });
+walletTransactionSchema.index(
+  { walletId: 1, referenceId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      type: 'deposit',
+      referenceId: { $type: 'string' },
+    },
+  }
+);
 
 export default mongoose.model<IWalletTransaction>('WalletTransaction', walletTransactionSchema);

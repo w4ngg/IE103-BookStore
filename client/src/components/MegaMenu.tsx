@@ -12,16 +12,17 @@ interface Category {
   children?: Category[];
 }
 
-export default function MegaMenu() {
-  const [categories, setCategories] = useState<Category[]>([]);
+export default function MegaMenu({ initialCategories = [] }: { initialCategories?: Category[] }) {
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [isOpen, setIsOpen] = useState(false);
   const [activeParent, setActiveParent] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    if (initialCategories.length > 0) return;
     api.get('/categories').then(r => setCategories(r.data || [])).catch(() => {});
-  }, []);
+  }, [initialCategories.length]);
 
   // Close menu when clicking outside
   useEffect(() => {

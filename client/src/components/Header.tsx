@@ -8,7 +8,15 @@ import { authApi, cartApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import MegaMenu from '@/components/MegaMenu';
 
-export default function Header() {
+interface Category {
+  _id: string;
+  name: string;
+  slug: string;
+  imageUrl?: string;
+  children?: Category[];
+}
+
+export default function Header({ initialCategories = [] }: { initialCategories?: Category[] }) {
   const router = useRouter();
   const { user, isLoggedIn, logout } = useAuthStore();
   const { count: cartCount, setCount } = useCartStore();
@@ -80,7 +88,7 @@ export default function Header() {
         {/* Nav links */}
         <nav style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
           {/* Mega Menu - Cây danh mục */}
-          <MegaMenu />
+          <MegaMenu initialCategories={initialCategories} />
 
           <Link href="/flash-sale" style={{ color: '#ff6b35', fontWeight: 600, fontSize: 14, textDecoration: 'none', padding: '8px 12px', borderRadius: 8, transition: 'background 0.2s' }}
             className="hover:bg-[var(--bg-hover)]">

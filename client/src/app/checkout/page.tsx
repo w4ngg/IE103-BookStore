@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore, useCartStore } from '@/lib/store';
-import { cartApi, orderApi, voucherApi, userApi } from '@/lib/api';
+import { cartApi, orderApi, voucherApi, userApi, walletApi } from '@/lib/api';
 import { formatPrice } from '@/lib/constants';
 import { Truck, MapPin, CreditCard, Wallet as WalletIcon, CheckCircle2, ChevronRight, Tags } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -32,6 +32,8 @@ export default function CheckoutPage() {
   const [saveAddress, setSaveAddress] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'vnpay' | 'wallet'>('cod');
+  const [wallet, setWallet] = useState<any>(null);
+  const [walletLoading, setWalletLoading] = useState(false);
 
   // Vouchers
   const [vouchers, setVouchers] = useState<any[]>([]);
@@ -60,8 +62,12 @@ export default function CheckoutPage() {
       const loggedIn = useAuthStore.getState().isLoggedIn;
       if (loggedIn) {
         try {
-          const addrRes = await userApi.getAddresses();
+          const [addrRes, walletRes] = await Promise.all([
+            userApi.getAddresses(),
+            walletApi.get().catch(() => null),
+          ]);
           setAddresses(addrRes.data);
+          if (walletRes?.data?.wallet) setWallet(walletRes.data.wallet);
           const defaultAddr = addrRes.data.find((a: any) => a.isDefault) || addrRes.data[0];
           if (defaultAddr) {
             setSelectedAddressId(defaultAddr._id);
@@ -84,6 +90,20 @@ export default function CheckoutPage() {
     } catch (err) {
       toast.error('Lỗi khi tải dữ liệu thanh toán');
       router.push('/cart');
+    }
+  };
+
+  const refreshWallet = async () => {
+    if (!isLoggedIn) return;
+    setWalletLoading(true);
+    try {
+      const { data } = await walletApi.get();
+      setWallet(data.wallet);
+    } catch (err) {
+      console.error('Lỗi lấy ví', err);
+      setWallet(null);
+    } finally {
+      setWalletLoading(false);
     }
   };
 
@@ -114,6 +134,10 @@ export default function CheckoutPage() {
     }
     if (!isLoggedIn && paymentMethod === 'vnpay' && !form.recipientEmail) {
       return toast.error('Khách vãng lai thanh toán qua VNPAY cần nhập email để nhận hóa đơn/hoàn tiền');
+    }
+    if (paymentMethod === 'wallet') {
+      if (!wallet) return toast.error('Không thể tải thông tin ví. Vui lòng thử lại.');
+      if (walletTotalBalance < totalAmount) return toast.error('Số dư ví không đủ để thanh toán đơn hàng này');
     }
 
     setPlacingOrder(true);
@@ -205,6 +229,10 @@ export default function CheckoutPage() {
   }
 
   const totalAmount = A - membershipDiscount + (shippingFee - shippingDiscount);
+  const walletPrincipalBalance = wallet?.principalBalance || 0;
+  const walletBonusBalance = wallet?.bonusBalance || 0;
+  const walletTotalBalance = walletPrincipalBalance + walletBonusBalance;
+  const walletInsufficient = paymentMethod === 'wallet' && wallet && walletTotalBalance < totalAmount;
 
   return (
     <div className="container-main" style={{ paddingTop: 40, paddingBottom: 80 }}>
@@ -384,11 +412,34 @@ export default function CheckoutPage() {
 
               {isLoggedIn && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 16, border: paymentMethod === 'wallet' ? '2px solid var(--accent)' : '1px solid var(--border)', borderRadius: 12, cursor: 'pointer', background: paymentMethod === 'wallet' ? 'rgba(100,108,255,0.05)' : 'var(--bg-secondary)' }}>
-                  <input type="radio" checked={paymentMethod === 'wallet'} onChange={() => setPaymentMethod('wallet')} style={{ width: 18, height: 18 }} />
+                  <input type="radio" checked={paymentMethod === 'wallet'} onChange={() => { setPaymentMethod('wallet'); refreshWallet(); }} style={{ width: 18, height: 18 }} />
                   <WalletIcon size={20} color="#e040fb" />
                   <div style={{ flex: 1 }}>
                     <p style={{ fontWeight: 600 }}>Thanh toán bằng Ví BookStore</p>
                     <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Ưu tiên trừ số dư thưởng trước</p>
+                    {paymentMethod === 'wallet' && (
+                      <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                        <div style={{ padding: 10, borderRadius: 8, background: 'var(--bg-primary)', border: '1px solid var(--border)' }}>
+                          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Tổng ví</p>
+                          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+                            {walletLoading ? 'Đang tải...' : wallet ? formatPrice(walletTotalBalance) : 'Chưa có ví'}
+                          </p>
+                        </div>
+                        <div style={{ padding: 10, borderRadius: 8, background: 'var(--bg-primary)', border: '1px solid var(--border)' }}>
+                          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Tiền gốc</p>
+                          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{walletLoading ? '...' : formatPrice(walletPrincipalBalance)}</p>
+                        </div>
+                        <div style={{ padding: 10, borderRadius: 8, background: 'var(--bg-primary)', border: '1px solid var(--border)' }}>
+                          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Tiền thưởng</p>
+                          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>{walletLoading ? '...' : formatPrice(walletBonusBalance)}</p>
+                        </div>
+                        {walletInsufficient && (
+                          <p style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--red)', fontWeight: 600 }}>
+                            Số dư ví không đủ để thanh toán đơn hàng này.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </label>
               )}

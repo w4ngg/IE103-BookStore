@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import Wallet from '../models/Wallet';
+import Cart from '../models/Cart';
 import { auth, AuthRequest } from '../middlewares/auth';
 import rateLimit from 'express-rate-limit';
 
@@ -12,9 +13,78 @@ const router = Router();
 // Rate limiter for auth routes to prevent brute-force attacks
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Limit each IP to 5 requests per `window` (here, per 15 minutes)
+  max: 100, // Limit each IP to 100 requests per `window` (here, per 15 minutes)
   message: { message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.' },
 });
+
+const mergeGuestCartIntoUserCart = async (
+  sessionToken: string | undefined,
+  userId: mongoose.Types.ObjectId,
+  session: mongoose.ClientSession
+) => {
+  if (!sessionToken) return;
+
+  const guestCart = await Cart.findOneAndUpdate(
+    { sessionToken, userId: null, 'items.0': { $exists: true } },
+    { $set: { sessionToken: null } },
+    { session, new: true }
+  );
+
+  if (!guestCart) return;
+
+  const userCart = await Cart.findOneAndUpdate(
+    { userId },
+    {
+      $setOnInsert: {
+        userId,
+        sessionToken: null,
+        items: [],
+      },
+    },
+    { session, new: true, upsert: true, setDefaultsOnInsert: true }
+  );
+
+  const mergedItems = new Map<string, { bookId: mongoose.Types.ObjectId; quantity: number; addedAt: Date }>();
+  for (const item of guestCart.items) {
+    const key = item.bookId.toString();
+    const existing = mergedItems.get(key);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      mergedItems.set(key, {
+        bookId: item.bookId,
+        quantity: item.quantity,
+        addedAt: item.addedAt || new Date(),
+      });
+    }
+  }
+
+  for (const item of mergedItems.values()) {
+    const incResult = await Cart.updateOne(
+      { _id: userCart._id, 'items.bookId': item.bookId },
+      { $inc: { 'items.$.quantity': item.quantity } },
+      { session }
+    );
+
+    if (incResult.matchedCount > 0) continue;
+
+    const pushResult = await Cart.updateOne(
+      { _id: userCart._id, 'items.bookId': { $ne: item.bookId } },
+      { $push: { items: item } },
+      { session }
+    );
+
+    if (pushResult.modifiedCount === 0) {
+      await Cart.updateOne(
+        { _id: userCart._id, 'items.bookId': item.bookId },
+        { $inc: { 'items.$.quantity': item.quantity } },
+        { session }
+      );
+    }
+  }
+
+  await Cart.deleteOne({ _id: guestCart._id }).session(session);
+};
 
 // POST /api/auth/register
 router.post('/register', authLimiter, async (req, res) => {
@@ -61,15 +131,7 @@ router.post('/register', authLimiter, async (req, res) => {
         // CART MERGE LOGIC: Merge guest cart into user cart
         // -------------------------------------------------------------
         const sessionToken = req.headers['x-session-token'] as string | undefined;
-        if (sessionToken) {
-          const Cart = (await import('../models/Cart')).default;
-          const guestCart = await Cart.findOne({ sessionToken, userId: null }).session(session);
-          if (guestCart && guestCart.items.length > 0) {
-            guestCart.userId = user._id as any;
-            guestCart.sessionToken = undefined;
-            await guestCart.save({ session });
-          }
-        }
+        await mergeGuestCartIntoUserCart(sessionToken, user._id as mongoose.Types.ObjectId, session);
       });
     } finally {
       await session.endSession();
@@ -139,29 +201,7 @@ router.post('/login', authLimiter, async (req, res) => {
         // CART MERGE LOGIC: Merge guest cart into user cart
         // -------------------------------------------------------------
         const sessionToken = req.headers['x-session-token'] as string | undefined;
-        if (sessionToken) {
-          const Cart = (await import('../models/Cart')).default;
-          const guestCart = await Cart.findOne({ sessionToken, userId: null }).session(session);
-          if (guestCart && guestCart.items.length > 0) {
-            let userCart = await Cart.findOne({ userId: user._id }).session(session);
-            if (!userCart) {
-              guestCart.userId = user._id as any;
-              guestCart.sessionToken = undefined;
-              await guestCart.save({ session });
-            } else {
-              for (const guestItem of guestCart.items) {
-                const existingItem = userCart.items.find(i => i.bookId.toString() === guestItem.bookId.toString());
-                if (existingItem) {
-                  existingItem.quantity += guestItem.quantity;
-                } else {
-                  userCart.items.push(guestItem);
-                }
-              }
-              await userCart.save({ session });
-              await Cart.deleteOne({ _id: guestCart._id }).session(session);
-            }
-          }
-        }
+        await mergeGuestCartIntoUserCart(sessionToken, user._id as mongoose.Types.ObjectId, session);
       });
     } finally {
       await session.endSession();
