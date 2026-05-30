@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { adminDashboardApi } from '@/lib/api';
 import { formatPrice } from '@/lib/constants';
-import { TrendingUp, Package, Users, BookOpen } from 'lucide-react';
+import { AlertTriangle, BookOpen, ClipboardList, DollarSign, Package, RotateCcw, Truck, TrendingUp, Users, Wallet } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 
 const STATUS_COLOR: Record<string, string> = {
@@ -23,14 +23,36 @@ const STATUS_LABEL: Record<string, string> = {
 export default function AdminDashboard() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [appliedStartDate, setAppliedStartDate] = useState('');
+  const [appliedEndDate, setAppliedEndDate] = useState('');
 
   useEffect(() => {
-    adminDashboardApi.getOverview()
+    const params = {
+      ...(appliedStartDate ? { startDate: appliedStartDate } : {}),
+      ...(appliedEndDate ? { endDate: appliedEndDate } : {}),
+    };
+
+    setLoading(true);
+    adminDashboardApi.getOverview(params)
       .then((res) => {
         setData(res.data);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [appliedStartDate, appliedEndDate]);
+
+  const applyDateFilter = () => {
+    setAppliedStartDate(startDate);
+    setAppliedEndDate(endDate);
+  };
+
+  const clearDateFilter = () => {
+    setStartDate('');
+    setEndDate('');
+    setAppliedStartDate('');
+    setAppliedEndDate('');
+  };
 
   if (loading) return (
     <div>
@@ -41,6 +63,8 @@ export default function AdminDashboard() {
     </div>
   );
 
+  const hasAppliedFilter = Boolean(appliedStartDate || appliedEndDate);
+
   return (
     <div>
       <div style={{ marginBottom: 28 }}>
@@ -50,13 +74,129 @@ export default function AdminDashboard() {
         <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Dữ liệu được tổng hợp theo thời gian thực</p>
       </div>
 
+      <div className="card" style={{ padding: 18, marginBottom: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+            Từ ngày
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              style={{
+                height: 40,
+                minWidth: 180,
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)',
+                padding: '0 12px',
+                fontSize: 14,
+              }}
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+            Đến ngày
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              style={{
+                height: 40,
+                minWidth: 180,
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)',
+                padding: '0 12px',
+                fontSize: 14,
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={applyDateFilter}
+            style={{
+              height: 40,
+              border: 'none',
+              borderRadius: 8,
+              background: 'var(--accent)',
+              color: '#fff',
+              padding: '0 16px',
+              fontSize: 14,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Áp dụng
+          </button>
+          {hasAppliedFilter && (
+            <button
+              type="button"
+              onClick={clearDateFilter}
+              style={{
+                height: 40,
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'transparent',
+                color: 'var(--text-primary)',
+                padding: '0 16px',
+                fontSize: 14,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Bỏ lọc
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Stats Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 16, marginBottom: 28 }}>
         {[
           { label: 'Tổng Doanh thu', value: formatPrice(data?.kpis?.totalRevenue || 0), icon: <TrendingUp size={22} />, color: '#10b981', bg: 'rgba(16,185,129,0.1)' },
-          { label: 'Tổng Đơn hàng', value: data?.kpis?.totalOrders || 0, icon: <Package size={22} />, color: '#6c63ff', bg: 'rgba(108,99,255,0.1)' },
+          { label: 'Lãi gộp sau ưu đãi', value: formatPrice(data?.kpis?.grossProfitAfterDiscount || 0), icon: <DollarSign size={22} />, color: '#14b8a6', bg: 'rgba(20,184,166,0.1)' },
           { label: 'Tổng Khách hàng', value: data?.kpis?.totalCustomers || 0, icon: <Users size={22} />, color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
           { label: 'Sách đang bán', value: data?.kpis?.totalActiveBooks || 0, icon: <BookOpen size={22} />, color: '#3b82f6', bg: 'rgba(59,130,246,0.1)' },
+          {
+            label: 'Tổng số dư ví của KH',
+            value: formatPrice(data?.kpis?.totalWalletBalance || 0),
+            hintLines: [
+              `Nạp: ${formatPrice(data?.kpis?.walletPrincipalBalance || 0)}`,
+              `Bonus: ${formatPrice(data?.kpis?.walletBonusBalance || 0)}`,
+            ],
+            icon: <Wallet size={22} />,
+            color: '#06b6d4',
+            bg: 'rgba(6,182,212,0.1)',
+          },
+        ].map((s, i) => (
+          <div key={i} className="card" style={{ padding: 22 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: s.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.color }}>
+                {s.icon}
+              </div>
+            </div>
+            <p style={{ fontFamily: '"Inter", sans-serif', fontWeight: 800, fontSize: 24, color: 'var(--text-primary)', marginBottom: 4 }}>{s.value}</p>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>{s.label}</p>
+            {'hintLines' in s && s.hintLines && (
+              <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {s.hintLines.map((line: string) => (
+                  <p key={line} style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>{line}</p>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Operations Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 16, marginBottom: 28 }}>
+        {[
+          { label: 'Tổng Đơn hàng', value: data?.kpis?.totalOrders || 0, icon: <Package size={22} />, color: '#6c63ff', bg: 'rgba(108,99,255,0.1)' },
+          { label: 'Đơn chờ xác nhận', value: data?.kpis?.pendingOrders || 0, icon: <ClipboardList size={22} />, color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
+          { label: 'Đơn đang giao', value: data?.kpis?.deliveringOrders || 0, icon: <Truck size={22} />, color: '#6366f1', bg: 'rgba(99,102,241,0.12)' },
+          { label: 'Giao thất bại', value: data?.kpis?.failedDeliveries || 0, icon: <AlertTriangle size={22} />, color: '#f97316', bg: 'rgba(249,115,22,0.12)' },
+          { label: 'Return chờ xử lý', value: data?.kpis?.pendingReturns || 0, icon: <RotateCcw size={22} />, color: '#ef4444', bg: 'rgba(239,68,68,0.12)' },
         ].map((s, i) => (
           <div key={i} className="card" style={{ padding: 22 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -75,7 +215,9 @@ export default function AdminDashboard() {
 
         {/* Revenue Chart */}
         <div className="card" style={{ padding: '24px 24px 40px 24px', height: 450 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 24, color: 'var(--text-primary)' }}>Doanh thu 7 ngày qua</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 24, color: 'var(--text-primary)' }}>
+            {hasAppliedFilter ? 'Doanh thu theo khoảng lọc' : 'Doanh thu 7 ngày qua'}
+          </h2>
           <ResponsiveContainer width="100%" height={350}>
             <AreaChart data={data?.revenueChart || []} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
               <defs>
@@ -94,7 +236,7 @@ export default function AdminDashboard() {
               />
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
               <RechartsTooltip
-                formatter={(value: number) => [formatPrice(value), 'Doanh thu']}
+                formatter={(value: any) => [formatPrice(Number(value || 0)), 'Doanh thu']}
                 labelStyle={{ color: '#585863ff', fontWeight: 600, marginBottom: 4 }}
                 contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0)', padding: '12px 16px' }}
               />
@@ -123,7 +265,7 @@ export default function AdminDashboard() {
                 ))}
               </Pie>
               <RechartsTooltip
-                formatter={(value: number, name: string) => [value, STATUS_LABEL[name] || name]}
+                formatter={(value: any, name: any) => [Number(value || 0), STATUS_LABEL[String(name)] || String(name)]}
                 contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)' }}
               />
               <Legend

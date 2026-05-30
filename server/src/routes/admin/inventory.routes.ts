@@ -97,46 +97,86 @@ router.post('/', requireAdmin, async (req, res) => {
 // PUT /api/admin/inventory/:id/approve (Approve receipt & update MAC)
 router.put('/:id/approve', requireSuperAdmin, async (req, res) => {
   try {
-    const receipt = await InventoryReceipt.findById(req.params.id);
-    if (!receipt) return res.status(404).json({ message: 'Không tìm thấy phiếu' });
-    if (receipt.status !== 'pending') return res.status(400).json({ message: 'Phiếu này đã được xử lý' });
-
     // =====================================================
     // TRANSACTION: Cập nhật tồn kho + giá vốn + trạng thái phiếu
     // =====================================================
     const session = await mongoose.startSession();
+    let approvedReceipt: any = null;
+
     try {
       await session.withTransaction(async () => {
-        // Bước 1: Cập nhật tồn kho và giá vốn (MAC) cho từng sách
-        for (const item of receipt.items) {
-          const book = await Book.findById(item.bookId);
-          if (book) {
-            const oldStock = book.stockQuantity || 0;
-            const oldCostPrice = book.costPrice || 0;
-            const incomingStock = item.quantity;
-            const incomingPrice = item.unitPrice;
+        // Bước 1: Claim phiếu bằng atomic status transition để chống duyệt trùng.
+        approvedReceipt = await InventoryReceipt.findOneAndUpdate(
+          { _id: req.params.id, status: 'pending' },
+          {
+            $set: {
+              status: 'approved',
+              approverId: (req as any).user._id,
+            },
+          },
+          { session, new: true }
+        );
 
-            const newStock = oldStock + incomingStock;
-            // MAC Formula
-            const newCostPrice = ((oldStock * oldCostPrice) + (incomingStock * incomingPrice)) / newStock;
-
-            await Book.findByIdAndUpdate(item.bookId, {
-              $set: { stockQuantity: newStock, costPrice: newCostPrice }
-            }, { session });
-          }
+        if (!approvedReceipt) {
+          throw new Error('Phiếu này đã được xử lý hoặc không tồn tại');
         }
 
-        // Bước 2: Đổi trạng thái phiếu
-        receipt.status = 'approved';
-        receipt.approverId = (req as any).user._id;
-        await receipt.save({ session });
+        // Bước 2: Cập nhật tồn kho và giá vốn (MAC) cho từng sách bằng atomic pipeline update.
+        for (const item of approvedReceipt.items) {
+          const incomingStock = Number(item.quantity);
+          const incomingPrice = Number(item.unitPrice);
+
+          const updateResult = await Book.updateOne(
+            { _id: item.bookId },
+            [
+              {
+                $set: {
+                  stockQuantity: {
+                    $add: [{ $ifNull: ['$stockQuantity', 0] }, incomingStock],
+                  },
+                  costPrice: {
+                    $let: {
+                      vars: {
+                        oldStock: { $ifNull: ['$stockQuantity', 0] },
+                        oldCostPrice: { $ifNull: ['$costPrice', 0] },
+                        newStock: { $add: [{ $ifNull: ['$stockQuantity', 0] }, incomingStock] },
+                      },
+                      in: {
+                        $divide: [
+                          {
+                            $add: [
+                              { $multiply: ['$$oldStock', '$$oldCostPrice'] },
+                              { $multiply: [incomingStock, incomingPrice] },
+                            ],
+                          },
+                          '$$newStock',
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+            { session }
+          );
+
+          if (updateResult.matchedCount !== 1) {
+            throw new Error(`Không tìm thấy sách trong phiếu nhập: ${item.bookId}`);
+          }
+        }
       });
 
-      await logAdminAction(req, 'APPROVE_INVENTORY_RECEIPT', 'InventoryReceipt', receipt._id, { status: 'pending' }, { status: 'approved' });
-      res.json({ message: 'Đã duyệt phiếu và cập nhật tồn kho', receipt });
+      await logAdminAction(req, 'APPROVE_INVENTORY_RECEIPT', 'InventoryReceipt', approvedReceipt._id, { status: 'pending' }, { status: 'approved' });
+      res.json({ message: 'Đã duyệt phiếu và cập nhật tồn kho', receipt: approvedReceipt });
     } catch (txError: any) {
       console.error('Approve inventory transaction failed (auto-rollback):', txError);
-      res.status(500).json({ message: 'Duyệt phiếu thất bại. Mọi thay đổi đã được hoàn tác.', error: txError.message });
+      const existingReceipt = await InventoryReceipt.findById(req.params.id);
+      if (!existingReceipt) {
+        return res.status(404).json({ message: 'Không tìm thấy phiếu' });
+      }
+
+      const isBusinessError = /đã được xử lý|Không tìm thấy sách/.test(txError.message || '');
+      res.status(isBusinessError ? 400 : 500).json({ message: 'Duyệt phiếu thất bại. Mọi thay đổi đã được hoàn tác.', error: txError.message });
     } finally {
       await session.endSession();
     }
@@ -148,13 +188,22 @@ router.put('/:id/approve', requireSuperAdmin, async (req, res) => {
 // PUT /api/admin/inventory/:id/reject (Reject receipt)
 router.put('/:id/reject', requireSuperAdmin, async (req, res) => {
   try {
-    const receipt = await InventoryReceipt.findById(req.params.id);
-    if (!receipt) return res.status(404).json({ message: 'Không tìm thấy phiếu' });
-    if (receipt.status !== 'pending') return res.status(400).json({ message: 'Phiếu này đã được xử lý' });
+    const receipt = await InventoryReceipt.findOneAndUpdate(
+      { _id: req.params.id, status: 'pending' },
+      {
+        $set: {
+          status: 'rejected',
+          approverId: (req as any).user._id,
+        },
+      },
+      { new: true }
+    );
 
-    receipt.status = 'rejected';
-    receipt.approverId = (req as any).user._id;
-    await receipt.save();
+    if (!receipt) {
+      const existingReceipt = await InventoryReceipt.findById(req.params.id);
+      if (!existingReceipt) return res.status(404).json({ message: 'Không tìm thấy phiếu' });
+      return res.status(400).json({ message: 'Phiếu này đã được xử lý' });
+    }
 
     await logAdminAction(req, 'REJECT_INVENTORY_RECEIPT', 'InventoryReceipt', receipt._id, { status: 'pending' }, { status: 'rejected' });
 

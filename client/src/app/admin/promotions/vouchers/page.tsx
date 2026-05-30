@@ -20,6 +20,7 @@ export default function VouchersPage() {
     minOrderValue: '',
     minMembershipTier: 'than_thiet',
     totalQuantity: '',
+    maxUsesPerUser: '',
     validFrom: '',
     validTo: '',
   });
@@ -63,6 +64,7 @@ export default function VouchersPage() {
       };
       if (form.maxDiscountAmount) payload.maxDiscountAmount = Number(form.maxDiscountAmount);
       if (form.totalQuantity) payload.totalQuantity = Number(form.totalQuantity);
+      if (form.maxUsesPerUser) payload.maxUsesPerUser = Number(form.maxUsesPerUser);
 
       await adminPromotionApi.createVoucher(payload);
       toast.success('Tạo voucher thành công');
@@ -188,7 +190,7 @@ export default function VouchersPage() {
                 )}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
                 <div>
                   <label className="label">Đơn tối thiểu (VNĐ)</label>
                   <input type="number" className="input" value={form.minOrderValue} onChange={e => setForm({ ...form, minOrderValue: e.target.value })} />
@@ -196,6 +198,10 @@ export default function VouchersPage() {
                 <div>
                   <label className="label">Số lượng Voucher</label>
                   <input type="number" className="input" placeholder="Bỏ trống = Vô hạn" value={form.totalQuantity} onChange={e => setForm({ ...form, totalQuantity: e.target.value })} />
+                </div>
+                <div>
+                  <label className="label">Mỗi user tối đa</label>
+                  <input type="number" className="input" placeholder="Bỏ trống = Vô hạn" value={form.maxUsesPerUser} onChange={e => setForm({ ...form, maxUsesPerUser: e.target.value })} />
                 </div>
               </div>
 

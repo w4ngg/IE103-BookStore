@@ -16,13 +16,13 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_KEYS = Object.keys(STATUS_LABEL);
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  pending: ['pending', 'prepare_to_deliver', 'canceled'],
-  prepare_to_deliver: ['prepare_to_deliver', 'delivering', 'canceled'],
-  delivering: ['delivering', 'successful_delivery', 'unsuccessful_delivery'],
-  successful_delivery: ['successful_delivery'],
-  unsuccessful_delivery: ['unsuccessful_delivery'],
-  canceled: ['canceled'],
-  returned: ['returned'],
+  pending: ['prepare_to_deliver', 'canceled'],
+  prepare_to_deliver: ['delivering', 'canceled'],
+  delivering: ['successful_delivery', 'unsuccessful_delivery', 'canceled'],
+  unsuccessful_delivery: ['delivering', 'canceled'],
+  successful_delivery: [],
+  canceled: [],
+  returned: [],
 };
 
 export default function AdminOrdersPage() {
@@ -117,7 +117,12 @@ export default function AdminOrdersPage() {
               [1, 2, 3, 4, 5].map(i => <tr key={i}>{[1, 2, 3, 4, 5, 6, 7, 8].map(j => <td key={j} style={{ padding: '14px 16px' }}><div className="skeleton" style={{ height: 16, borderRadius: 4 }} /></td>)}</tr>)
             ) : orders.length === 0 ? (
               <tr><td colSpan={7} style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>Không có đơn hàng nào</td></tr>
-            ) : orders.map((order: any) => (
+            ) : orders.map((order: any) => {
+              const nextStatuses = ALLOWED_TRANSITIONS[order.status] || [];
+              const selectableStatuses = [order.status, ...nextStatuses];
+              const hasNextStatus = nextStatuses.length > 0;
+
+              return (
               <tr key={order._id} style={{ borderBottom: '1px solid var(--border)' }} className="hover:bg-[var(--bg-hover)]">
                 <td style={{ padding: '14px 16px' }}>
                   <div>
@@ -142,13 +147,12 @@ export default function AdminOrdersPage() {
                 </td>
                 <td style={{ padding: '14px 16px' }}>
                   <select value={order.status}
-                    disabled={order.status === 'canceled' || order.status === 'returned'}
+                    disabled={!hasNextStatus}
                     onChange={e => updateStatus(order._id, e.target.value)}
-                    style={{ background: `${STATUS_COLOR[order.status]}20`, color: STATUS_COLOR[order.status], border: `1px solid ${STATUS_COLOR[order.status]}50`, borderRadius: 20, padding: '5px 12px', fontSize: 12, fontWeight: 700, cursor: (order.status === 'canceled' || order.status === 'returned') ? 'not-allowed' : 'pointer', outline: 'none', opacity: (order.status === 'canceled' || order.status === 'returned') ? 0.6 : 1 }}>
-                    {STATUS_KEYS.map(s => (
+                    style={{ background: `${STATUS_COLOR[order.status]}20`, color: STATUS_COLOR[order.status], border: `1px solid ${STATUS_COLOR[order.status]}50`, borderRadius: 20, padding: '5px 12px', fontSize: 12, fontWeight: 700, cursor: hasNextStatus ? 'pointer' : 'not-allowed', outline: 'none', opacity: hasNextStatus ? 1 : 0.6 }}>
+                    {selectableStatuses.map(s => (
                       <option key={s} value={s}
-                        disabled={!ALLOWED_TRANSITIONS[order.status]?.includes(s)}
-                        style={{ background: 'var(--bg-card)', color: !ALLOWED_TRANSITIONS[order.status]?.includes(s) ? 'var(--text-muted)' : 'var(--text-primary)' }}>
+                        style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
                         {STATUS_LABEL[s]}
                       </option>
                     ))}
@@ -163,7 +167,8 @@ export default function AdminOrdersPage() {
                   </Link>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

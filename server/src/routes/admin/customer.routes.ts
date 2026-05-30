@@ -37,10 +37,10 @@ router.get('/users/:id', async (req, res) => {
 
     // Lấy thông tin thống kê đơn hàng (Số đơn thành công & Tổng tiền đã chi)
     // Chỉ tính các đơn đã hoàn thành (delivered) hoặc ít nhất là đã thanh toán (paid) nếu muốn
-    // Tạm tính tổng theo status != 'cancelled'
+    // Tạm tính tổng theo status != 'canceled'
     const orders = await Order.find({ userId: user._id });
     
-    const validOrders = orders.filter(o => o.status !== 'cancelled' && o.status !== 'returned');
+    const validOrders = orders.filter(o => o.status !== 'canceled' && o.status !== 'returned');
     const totalOrders = validOrders.length;
     const totalSpent = validOrders.reduce((sum, o) => sum + o.totalAmount, 0);
 

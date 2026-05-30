@@ -28,7 +28,13 @@ const cartSchema = new Schema<ICart>({
   timestamps: true,
 });
 
-cartSchema.index({ userId: 1 });
-cartSchema.index({ sessionToken: 1 });
+cartSchema.index(
+  { userId: 1 },
+  { unique: true, partialFilterExpression: { userId: { $type: 'objectId' } } }
+);
+cartSchema.index(
+  { sessionToken: 1 },
+  { unique: true, partialFilterExpression: { sessionToken: { $type: 'string' } } }
+);
 
 export default mongoose.model<ICart>('Cart', cartSchema);

@@ -21,8 +21,16 @@ export async function applyFlashSale(items: any[], getBookFn: (item: any) => any
   
   const saleMap = new Map();
   for (const saleItem of activeSale.items) {
+    const saleItemData = (saleItem as any).toObject ? (saleItem as any).toObject() : saleItem;
+    if (
+      saleItemData.quantityLimit != null &&
+      (saleItemData.soldCount || 0) >= saleItemData.quantityLimit
+    ) {
+      continue;
+    }
+
     saleMap.set(saleItem.bookId.toString(), {
-      ...saleItem.toObject(),
+      ...saleItemData,
       flashSaleId: activeSale._id,
     });
   }

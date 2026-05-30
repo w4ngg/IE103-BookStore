@@ -36,6 +36,7 @@ services:
       - /app/node_modules
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:5001/api
+      - INTERNAL_API_URL=http://server:5001/api
     env_file:
       - ./client/.env.local
     depends_on:

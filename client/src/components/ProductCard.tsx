@@ -1,9 +1,8 @@
 'use client';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useState } from 'react';
 import { ShoppingCart, Star, Eye } from 'lucide-react';
-import { formatPrice } from '@/lib/constants';
+import { BOOK_IMAGE_FALLBACK, formatPrice } from '@/lib/constants';
 import { cartApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useCartStore } from '@/lib/store';
@@ -56,6 +55,9 @@ export default function ProductCard({ book }: { book: Book }) {
         <div style={{ position: 'relative', aspectRatio: '2/3', background: 'var(--bg-secondary)', overflow: 'hidden', borderRadius: '16px 16px 0 0' }}>
           {book.coverImageUrl ? (
             <img src={book.coverImageUrl} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s ease' }}
+              onError={e => {
+                if (e.currentTarget.src !== BOOK_IMAGE_FALLBACK) e.currentTarget.src = BOOK_IMAGE_FALLBACK;
+              }}
               onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.05)')}
               onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')} />
           ) : (

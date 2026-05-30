@@ -5,6 +5,7 @@ Tài liệu này hướng dẫn chi tiết cách thiết lập, khởi chạy v�
 Hướng dẫn này được viết cực kỳ chi tiết, phù hợp cho **cả những người chưa từng sử dụng Docker bao giờ**.
 
 ---
+## Không chạy file reset-books.ts
 
 ## 📌 PHẦN 1: Hướng Dẫn Cài Đặt Docker Cho Người Mới Bắt Đầu
 

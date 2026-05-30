@@ -37,3 +37,6 @@ export const formatPrice = (price: number) =>
 
 export const formatDate = (date: string | Date) =>
   new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(date));
+
+export const BOOK_IMAGE_FALLBACK =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='300' viewBox='0 0 200 300'%3E%3Crect width='200' height='300' fill='%23e5e7eb'/%3E%3Crect x='48' y='70' width='104' height='140' rx='8' fill='%23ffffff' stroke='%239ca3af' stroke-width='4'/%3E%3Cpath d='M70 98h60M70 122h60M70 146h42' stroke='%236b7280' stroke-width='6' stroke-linecap='round'/%3E%3Ctext x='100' y='245' text-anchor='middle' font-family='Arial,sans-serif' font-size='18' fill='%231f2937'%3EBook%3C/text%3E%3C/svg%3E";

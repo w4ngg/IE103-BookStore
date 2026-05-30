@@ -177,5 +177,5 @@ export const adminSystemUsersApi = {
 };
 
 export const adminDashboardApi = {
-  getOverview: () => api.get('/admin/dashboard'),
+  getOverview: (params?: any) => api.get('/admin/dashboard', { params }),
 };

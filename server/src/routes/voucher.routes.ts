@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import Voucher from '../models/Voucher';
+import VoucherUsage from '../models/VoucherUsage';
 import { optionalAuth, AuthRequest } from '../middlewares/auth';
 import { isTierEligible } from '../utils/helpers';
 
@@ -31,7 +32,23 @@ router.get('/available', optionalAuth, async (req: AuthRequest, res) => {
     const vouchers = await Voucher.find(filter).sort({ type: 1, discountValue: -1 });
 
     // Filter by tier eligibility for logged-in users
-    const eligible = vouchers.filter(v => isTierEligible(userTier, v.minMembershipTier));
+    let eligible = vouchers.filter(v => isTierEligible(userTier, v.minMembershipTier));
+    if (isGuest) {
+      eligible = eligible.filter(v => !v.maxUsesPerUser);
+    }
+
+    if (req.user) {
+      const limitedVoucherIds = eligible.filter(v => v.maxUsesPerUser).map(v => v._id);
+      const usages = limitedVoucherIds.length > 0
+        ? await VoucherUsage.find({ userId: req.user._id, voucherId: { $in: limitedVoucherIds } })
+        : [];
+      const usageByVoucher = new Map(usages.map(u => [u.voucherId.toString(), u.usedCount]));
+
+      eligible = eligible.filter((voucher) => {
+        if (!voucher.maxUsesPerUser) return true;
+        return (usageByVoucher.get(voucher._id.toString()) || 0) < voucher.maxUsesPerUser;
+      });
+    }
 
     res.json(eligible);
   } catch (error: any) {
@@ -58,6 +75,15 @@ router.post('/validate', optionalAuth, async (req: AuthRequest, res) => {
     }
     if (!req.user && !voucher.isPublic) {
       return res.status(400).json({ message: 'Đăng nhập để sử dụng voucher này' });
+    }
+    if (!req.user && voucher.maxUsesPerUser) {
+      return res.status(400).json({ message: 'Đăng nhập để sử dụng voucher này' });
+    }
+    if (voucher.maxUsesPerUser && req.user) {
+      const usage = await VoucherUsage.findOne({ userId: req.user._id, voucherId: voucher._id });
+      if ((usage?.usedCount || 0) >= voucher.maxUsesPerUser) {
+        return res.status(400).json({ message: 'Bạn đã dùng hết số lần cho voucher này' });
+      }
     }
     if (subtotal < voucher.minOrderValue) {
       return res.status(400).json({ message: `Đơn hàng tối thiểu ${voucher.minOrderValue.toLocaleString()}đ` });
