@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import User from '../models/User';
 import Address from '../models/Address';
 import { auth, AuthRequest } from '../middlewares/auth';
+import { normalizeCategoryPreferenceIds } from '../utils/categoryPreferences';
 
 const router = Router();
 
@@ -13,12 +14,15 @@ router.put('/profile', auth, async (req: AuthRequest, res) => {
     const update: any = {};
     if (fullName) update.fullName = fullName;
     if (email !== undefined) update.email = email;
-    if (preferences) update.preferences = preferences;
+    if (preferences !== undefined) {
+      update.preferences = await normalizeCategoryPreferenceIds(preferences);
+    }
 
     const user = await User.findByIdAndUpdate(req.user._id, update, { new: true }).select('-passwordHash -refreshToken');
     res.json(user);
   } catch (error: any) {
-    res.status(500).json({ message: 'Lỗi server', error: error.message });
+    const isPreferenceError = /sở thích|danh mục/i.test(error.message || '');
+    res.status(isPreferenceError ? 400 : 500).json({ message: isPreferenceError ? error.message : 'Lỗi server', error: error.message });
   }
 });
 

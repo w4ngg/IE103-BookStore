@@ -1,8 +1,10 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import User from '../../models/User';
 import GuestSession from '../../models/GuestSession';
 import Order from '../../models/Order';
 import Wallet from '../../models/Wallet';
+import Category from '../../models/Category';
 import { auth } from '../../middlewares/auth';
 import { requireAdmin } from '../../middlewares/role';
 import { logAdminAction } from '../../utils/adminLogger';
@@ -46,9 +48,16 @@ router.get('/users/:id', async (req, res) => {
 
     // Lấy số dư ví
     const wallet = await Wallet.findOne({ userId: user._id });
+    const preferenceIds = (user.preferences || []).filter(id => mongoose.isValidObjectId(id));
+    const preferenceCategories = await Category.find({
+      _id: { $in: preferenceIds },
+      isActive: true,
+    }).select('name slug').lean();
 
     res.json({
       ...user.toObject(),
+      preferences: preferenceCategories.map(c => c.name),
+      preferenceCategories,
       totalOrders,
       totalSpent,
       walletBalance: wallet ? (wallet.principalBalance + wallet.bonusBalance) : 0,

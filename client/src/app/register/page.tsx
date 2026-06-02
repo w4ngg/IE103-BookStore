@@ -1,23 +1,68 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Phone, Lock, User, BookOpen } from 'lucide-react';
-import { authApi } from '@/lib/api';
+import { authApi, categoryApi } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
 import toast from 'react-hot-toast';
 
-const CATEGORIES = ['Văn học VN', 'Văn học nước ngoài', 'Kinh tế', 'Self-help', 'Thiếu nhi', 'Manga'];
+type CategoryNode = {
+  _id: string;
+  name: string;
+  slug: string;
+  level: number;
+  children?: CategoryNode[];
+};
 
 export default function RegisterPage() {
   const router = useRouter();
   const { setAuth } = useAuthStore();
   const [form, setForm] = useState({ phone: '', password: '', fullName: '' });
   const [prefs, setPrefs] = useState<string[]>([]);
+  const [categories, setCategories] = useState<CategoryNode[]>([]);
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  const togglePref = (cat: string) =>
-    setPrefs(p => p.includes(cat) ? p.filter(c => c !== cat) : p.length < 5 ? [...p, cat] : p);
+  useEffect(() => {
+    categoryApi.tree()
+      .then(res => setCategories(res.data || []))
+      .catch(() => toast.error('Không tải được danh mục sách'))
+      .finally(() => setCategoriesLoading(false));
+  }, []);
+
+  const toggleCategory = (cat: CategoryNode) => {
+    if (cat.children && cat.children.length > 0) {
+      setExpandedIds(ids => ids.includes(cat._id) ? ids.filter(id => id !== cat._id) : [...ids, cat._id]);
+    }
+
+    setPrefs(p => p.includes(cat._id) ? p.filter(id => id !== cat._id) : p.length < 5 ? [...p, cat._id] : p);
+  };
+
+  const renderCategoryChips = (nodes: CategoryNode[], depth = 0): React.ReactNode => (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: depth === 0 ? 0 : 8, paddingLeft: depth * 14 }}>
+      {nodes.map(cat => (
+        <div key={cat._id} style={{ display: 'contents' }}>
+          <button type="button" onClick={() => toggleCategory(cat)}
+            style={{
+              padding: '8px 14px', borderRadius: 20, fontSize: 13, fontWeight: 600,
+              border: '1px solid', cursor: 'pointer', transition: 'all 0.2s',
+              background: prefs.includes(cat._id) ? 'var(--accent)' : 'var(--bg-secondary)',
+              borderColor: prefs.includes(cat._id) ? 'var(--accent)' : 'var(--border-hover)',
+              color: prefs.includes(cat._id) ? 'white' : 'var(--text-secondary)',
+            }}>
+            {cat.name}
+          </button>
+          {expandedIds.includes(cat._id) && cat.children && cat.children.length > 0 && (
+            <div style={{ width: '100%' }}>
+              {renderCategoryChips(cat.children, depth + 1)}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,20 +124,9 @@ export default function RegisterPage() {
 
             <div>
               <label className="label">Sở thích thể loại sách (chọn 1-5)</label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {CATEGORIES.map(cat => (
-                  <button key={cat} type="button" onClick={() => togglePref(cat)}
-                    style={{
-                      padding: '8px 14px', borderRadius: 20, fontSize: 13, fontWeight: 600,
-                      border: '1px solid', cursor: 'pointer', transition: 'all 0.2s',
-                      background: prefs.includes(cat) ? 'var(--accent)' : 'var(--bg-secondary)',
-                      borderColor: prefs.includes(cat) ? 'var(--accent)' : 'var(--border-hover)',
-                      color: prefs.includes(cat) ? 'white' : 'var(--text-secondary)',
-                    }}>
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              {categoriesLoading ? (
+                <div className="skeleton" style={{ height: 40, borderRadius: 20 }} />
+              ) : renderCategoryChips(categories)}
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import Book from '../models/Book';
 import BookClickHistory from '../models/BookClickHistory';
 import FlashSale from '../models/FlashSale';
+import Category from '../models/Category';
 import { optionalAuth, AuthRequest } from '../middlewares/auth';
 
 const router = Router();
@@ -219,6 +220,17 @@ router.get('/recommendations', optionalAuth, async (req: AuthRequest, res) => {
   try {
     let categoryIds: string[] = [];
     let source = 'history';
+    const allCategories = await Category.find({ isActive: true }).sort({ level: 1, sortOrder: 1 }).lean();
+    const activeCategoryIds = new Set(allCategories.map(cat => cat._id.toString()));
+
+    const getAllDescendantIds = (parentId: string): string[] => {
+      const children = allCategories.filter(c => c.parentId?.toString() === parentId);
+      let ids = children.map(c => c._id.toString());
+      for (const child of children) {
+        ids = ids.concat(getAllDescendantIds(child._id.toString()));
+      }
+      return ids;
+    };
 
     // 1. Lấy 5 lượt click gần nhất của user hoặc guest session
     const historyQuery = req.user ? { userId: req.user._id } : (req.sessionToken ? { sessionToken: req.sessionToken } : null);
@@ -232,39 +244,45 @@ router.get('/recommendations', optionalAuth, async (req: AuthRequest, res) => {
       // Trích xuất ID danh mục từ các sách đã click (lọc bỏ các bản ghi không hợp lệ hoặc sách bị xóa)
       const historyCats = history
         .map((h: any) => h.bookId?.categoryId?.toString())
-        .filter((id: string | undefined): id is string => !!id);
+        .filter((id: string | undefined): id is string => !!id && activeCategoryIds.has(id));
       
       // Loại bỏ ID danh mục trùng lặp nhưng vẫn giữ nguyên thứ tự thời gian click gần nhất
       categoryIds = [...new Set(historyCats)];
     }
 
-    // 2. Nếu là khách vãng lai hoặc số danh mục từ click history < 2
+    // 2. Nếu user mới chưa có nhiều lịch sử click, bổ sung từ sở thích danh mục đã chọn khi đăng ký.
+    if (req.user && categoryIds.length < 2 && Array.isArray(req.user.preferences)) {
+      const preferenceIds = req.user.preferences
+        .map((id: any) => id?.toString())
+        .filter((id: string | undefined): id is string => !!id && activeCategoryIds.has(id));
+
+      if (preferenceIds.length > 0) {
+        source = categoryIds.length > 0 ? 'history_preferences' : 'preferences';
+        categoryIds = [...new Set([...categoryIds, ...preferenceIds])].slice(0, 5);
+      }
+    }
+
+    // 3. Nếu là khách vãng lai hoặc số danh mục vẫn < 2
     // Chúng ta cần lấy thêm các danh mục hoạt động khác trong hệ thống để đảm bảo luôn có ÍT NHẤT 2 danh mục khác nhau
     if (categoryIds.length < 2) {
-      source = req.user ? 'history_supplemented' : 'default';
-      const Category = (await import('../models/Category')).default;
+      source = req.user ? `${source}_supplemented` : 'default';
       
-      const extraCats = await Category.find({ 
-        isActive: true, 
-        _id: { $nin: categoryIds } 
-      })
-        .sort({ sortOrder: 1 })
-        .limit(2 - categoryIds.length)
-        .select('_id')
-        .lean();
+      const extraCats = allCategories
+        .filter((cat: any) => !categoryIds.includes(cat._id.toString()))
+        .slice(0, 2 - categoryIds.length);
 
       categoryIds = [...categoryIds, ...extraCats.map((c: any) => c._id.toString())];
     }
 
-    // 3. Với mỗi danh mục, gợi ý tối đa 10 cuốn sách bán chạy/đánh giá cao nhất
-    const Category = (await import('../models/Category')).default;
+    // 4. Với mỗi danh mục, gợi ý tối đa 10 cuốn sách bán chạy/đánh giá cao nhất
     const recommendations = await Promise.all(
       categoryIds.map(async (catId) => {
-        const categoryInfo = await Category.findById(catId).select('name slug').lean();
+        const categoryInfo = allCategories.find((cat: any) => cat._id.toString() === catId);
         if (!categoryInfo) return null;
+        const queryCategoryIds = [catId, ...getAllDescendantIds(catId)];
 
         const books = await Book.find({
-          categoryId: catId,
+          categoryId: { $in: queryCategoryIds },
           isActive: true
         })
           .sort({ soldQuantity: -1, avgRating: -1 })

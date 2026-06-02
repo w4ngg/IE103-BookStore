@@ -7,6 +7,7 @@ import Wallet from '../models/Wallet';
 import Cart from '../models/Cart';
 import { auth, AuthRequest } from '../middlewares/auth';
 import rateLimit from 'express-rate-limit';
+import { normalizeCategoryPreferenceIds } from '../utils/categoryPreferences';
 
 const router = Router();
 
@@ -100,6 +101,7 @@ router.post('/register', authLimiter, async (req, res) => {
       return res.status(409).json({ message: 'Số điện thoại đã được đăng ký' });
     }
 
+    const normalizedPreferences = await normalizeCategoryPreferenceIds(preferences, true);
     const passwordHash = await bcrypt.hash(password, 10);
     let userDoc: any;
     
@@ -110,7 +112,7 @@ router.post('/register', authLimiter, async (req, res) => {
           phone,
           passwordHash,
           fullName,
-          preferences: preferences || [],
+          preferences: normalizedPreferences,
         }], { session });
 
         // Auto-create wallet for new user
@@ -157,7 +159,8 @@ router.post('/register', authLimiter, async (req, res) => {
       refreshToken: userDoc.refreshToken,
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Lỗi server', error: error.message });
+    const isPreferenceError = /sở thích|danh mục/i.test(error.message || '');
+    res.status(isPreferenceError ? 400 : 500).json({ message: isPreferenceError ? error.message : 'Lỗi server', error: error.message });
   }
 });
 
