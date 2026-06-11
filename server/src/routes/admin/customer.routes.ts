@@ -1,8 +1,10 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import User from '../../models/User';
 import GuestSession from '../../models/GuestSession';
 import Order from '../../models/Order';
 import Wallet from '../../models/Wallet';
+import Category from '../../models/Category';
 import { auth } from '../../middlewares/auth';
 import { requireAdmin } from '../../middlewares/role';
 import { logAdminAction } from '../../utils/adminLogger';
@@ -37,18 +39,25 @@ router.get('/users/:id', async (req, res) => {
 
     // Lấy thông tin thống kê đơn hàng (Số đơn thành công & Tổng tiền đã chi)
     // Chỉ tính các đơn đã hoàn thành (delivered) hoặc ít nhất là đã thanh toán (paid) nếu muốn
-    // Tạm tính tổng theo status != 'cancelled'
+    // Tạm tính tổng theo status != 'canceled'
     const orders = await Order.find({ userId: user._id });
     
-    const validOrders = orders.filter(o => o.status !== 'cancelled' && o.status !== 'returned');
+    const validOrders = orders.filter(o => o.status !== 'canceled' && o.status !== 'returned');
     const totalOrders = validOrders.length;
     const totalSpent = validOrders.reduce((sum, o) => sum + o.totalAmount, 0);
 
     // Lấy số dư ví
     const wallet = await Wallet.findOne({ userId: user._id });
+    const preferenceIds = (user.preferences || []).filter(id => mongoose.isValidObjectId(id));
+    const preferenceCategories = await Category.find({
+      _id: { $in: preferenceIds },
+      isActive: true,
+    }).select('name slug').lean();
 
     res.json({
       ...user.toObject(),
+      preferences: preferenceCategories.map(c => c.name),
+      preferenceCategories,
       totalOrders,
       totalSpent,
       walletBalance: wallet ? (wallet.principalBalance + wallet.bonusBalance) : 0,

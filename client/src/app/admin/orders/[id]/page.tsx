@@ -24,13 +24,13 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_KEYS = Object.keys(STATUS_LABEL);
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  pending: ['pending', 'prepare_to_deliver', 'canceled'],
-  prepare_to_deliver: ['prepare_to_deliver', 'delivering', 'canceled'],
-  delivering: ['delivering', 'successful_delivery', 'unsuccessful_delivery'],
-  successful_delivery: ['successful_delivery'],
-  unsuccessful_delivery: ['unsuccessful_delivery'],
-  canceled: ['canceled'],
-  returned: ['returned'],
+  pending: ['prepare_to_deliver', 'canceled'],
+  prepare_to_deliver: ['delivering', 'canceled'],
+  delivering: ['successful_delivery', 'unsuccessful_delivery', 'canceled'],
+  unsuccessful_delivery: ['delivering', 'canceled'],
+  successful_delivery: [],
+  canceled: [],
+  returned: [],
 };
 
 const MEMBERSHIP_TIER_LABEL: Record<string, string> = {
@@ -147,13 +147,13 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
         </div>
 
         {/* Status transition controls */}
-        {order.status !== 'canceled' && order.status !== 'returned' && (
+        {(ALLOWED_TRANSITIONS[order.status] || []).length > 0 && (
           <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
             <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
               Cập nhật nhanh trạng thái
             </p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {ALLOWED_TRANSITIONS[order.status]?.filter(s => s !== order.status).map(nextState => (
+              {ALLOWED_TRANSITIONS[order.status]?.map(nextState => (
                 <button
                   key={nextState}
                   disabled={updating}

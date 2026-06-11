@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -177,5 +177,5 @@ export const adminSystemUsersApi = {
 };
 
 export const adminDashboardApi = {
-  getOverview: () => api.get('/admin/dashboard'),
+  getOverview: (params?: any) => api.get('/admin/dashboard', { params }),
 };

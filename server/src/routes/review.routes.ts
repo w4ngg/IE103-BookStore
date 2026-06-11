@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import Review from '../models/Review';
 import Order from '../models/Order';
-import Book from '../models/Book';
 import { auth, optionalAuth, AuthRequest } from '../middlewares/auth';
 import mongoose from 'mongoose';
 
@@ -69,7 +68,7 @@ router.post('/:bookId', auth, async (req: AuthRequest, res) => {
 
   try {
     const { rating, content, images } = req.body;
-    const bookId = req.params.bookId;
+    const bookId = String(req.params.bookId);
     const userId = req.user._id;
 
     if (!rating || rating < 1 || rating > 5) {
@@ -107,18 +106,8 @@ router.post('/:bookId', auth, async (req: AuthRequest, res) => {
       isApproved: true // Auto approve for demo
     }], { session });
 
-    // Calculate new average rating using aggregation
-    const stats = await Review.aggregate([
-      { $match: { bookId: new mongoose.Types.ObjectId(bookId), isApproved: true } },
-      { $group: { _id: '$bookId', avgRating: { $avg: '$rating' }, reviewCount: { $sum: 1 } } }
-    ]).session(session);
-
-    if (stats.length > 0) {
-      await Book.findByIdAndUpdate(bookId, {
-        avgRating: Math.round(stats[0].avgRating * 10) / 10,
-        reviewCount: stats[0].reviewCount
-      }, { session });
-    }
+    // Book.avgRating and Book.reviewCount are synced by Atlas Trigger
+    // `review-book-rating-sync` after the review document is committed.
 
     await session.commitTransaction();
     res.status(201).json({ message: 'Đánh giá thành công', review: review[0] });

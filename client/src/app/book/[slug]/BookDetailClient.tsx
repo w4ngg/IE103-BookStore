@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronRight, Star, Minus, Plus, ShoppingCart, Zap, Package, ShieldCheck, Tag } from 'lucide-react';
 import { bookApi, cartApi, reviewApi } from '@/lib/api';
 import { useCartStore } from '@/lib/store';
-import { formatPrice, formatDate } from '@/lib/constants';
+import { BOOK_IMAGE_FALLBACK, formatPrice, formatDate } from '@/lib/constants';
 import ProductCard from '@/components/ProductCard';
 import toast from 'react-hot-toast';
 
@@ -117,7 +117,7 @@ export default function BookDetailClient({ initialBook, initialBreadcrumb = [], 
         {/* Left: Image */}
         <div style={{ flex: '1 1 400px', maxWidth: 500, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ position: 'relative', borderRadius: 24, overflow: 'hidden', background: 'var(--bg-secondary)', aspectRatio: '3/4', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border)' }}>
-            {activeImage ? <img src={activeImage} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <div style={{ fontSize: 64 }}>📚</div>}
+            {activeImage ? <img src={activeImage} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={e => { if (e.currentTarget.src !== BOOK_IMAGE_FALLBACK) e.currentTarget.src = BOOK_IMAGE_FALLBACK; }} /> : <div style={{ fontSize: 64 }}>📚</div>}
             <div style={{ position: 'absolute', top: 16, left: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {flashSale && <div style={{ background: 'var(--red)', color: 'white', padding: '4px 12px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}><Zap size={14} fill="currentColor" /> Flash Sale</div>}
               {(!flashSale && book.discountPercent > 0) && <div style={{ background: 'var(--orange)', color: 'white', padding: '4px 12px', borderRadius: 8, fontSize: 13, fontWeight: 700 }}>-{book.discountPercent}%</div>}
@@ -140,7 +140,7 @@ export default function BookDetailClient({ initialBook, initialBreadcrumb = [], 
                       cursor: 'pointer', transition: 'border-color 0.2s'
                     }}
                   >
-                    <img src={img} alt={`Thumbnail ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={img} alt={`Thumbnail ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { if (e.currentTarget.src !== BOOK_IMAGE_FALLBACK) e.currentTarget.src = BOOK_IMAGE_FALLBACK; }} />
                   </div>
                 ))}
               </div>

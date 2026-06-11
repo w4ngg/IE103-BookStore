@@ -10,6 +10,7 @@ export interface User {
   membershipTier: 'than_thiet' | 'bac' | 'vang' | 'kim_cuong';
   membershipPoints: number;
   avatarUrl?: string;
+  preferences?: string[];
 }
 
 interface AuthState {

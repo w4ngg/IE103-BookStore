@@ -53,12 +53,12 @@ docker compose up --build
 1. Docker tự động tải hệ điều hành Linux siêu nhẹ (Alpine) và phiên bản Node.js 20 về.
 2. Tự động cài đặt toàn bộ thư viện cần thiết (`node_modules`) cho cả server và client bên trong môi trường ảo của Docker.
 3. Khởi động đồng thời cả 2 dịch vụ:
-   * **Backend Server** chạy tại cổng `5000` (kết nối trực tiếp tới MongoDB Atlas).
+   * **Backend Server** chạy tại cổng `5001` (kết nối trực tiếp tới MongoDB Atlas).
    * **Frontend Client** chạy tại cổng `3000`.
 
 Khi màn hình CMD dừng chạy chữ và hiện thông báo sẵn sàng, bạn hãy mở trình duyệt lên và truy cập địa chỉ:
 * **Ứng dụng Website:** [http://localhost:3000](http://localhost:3000)
-* **API Backend:** [http://localhost:5000/api](http://localhost:5000/api)
+* **API Backend:** [http://localhost:5001/api](http://localhost:5001/api)
 
 > [!NOTE]
 > Vì database chạy trên đám mây đã có sẵn toàn bộ dữ liệu sách thực tế, bạn **không cần chạy bất kỳ lệnh nạp dữ liệu mẫu (Seed Data) nào**. Toàn bộ dữ liệu hiển thị tức thì ngay khi khởi động!
