@@ -7,7 +7,7 @@ import { cartApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useCartStore } from '@/lib/store';
 
-interface Book {
+export interface ProductCardBook {
   _id: string;
   slug: string;
   title: string;
@@ -24,7 +24,7 @@ interface Book {
   isFlashSale?: boolean;
 }
 
-export default function ProductCard({ book }: { book: Book }) {
+export default function ProductCard({ book }: { book: ProductCardBook }) {
   const { increment } = useCartStore();
   const [adding, setAdding] = useState(false);
   const isNew = book.releaseDate && (Date.now() - new Date(book.releaseDate).getTime()) < 30 * 24 * 3600 * 1000;

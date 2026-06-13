@@ -27,4 +27,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # Tài liệu nội bộ/local
-docs/
+docs/*
+!docs/system-analysis.md
+!docs/index-explain-experiments.md
+!docs/business-flows.md

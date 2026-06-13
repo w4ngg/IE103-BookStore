@@ -48,7 +48,7 @@ function DealHotContent() {
       </div>
 
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 20 }}>
+        <div className="recommendation-grid">
           {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
             <div key={i} className="card" style={{ padding: 16 }}>
               <div className="skeleton" style={{ aspectRatio: '2/3', borderRadius: 10, marginBottom: 12 }} />
@@ -64,7 +64,7 @@ function DealHotContent() {
         </div>
       ) : (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 20 }}>
+          <div className="recommendation-grid">
             {dealItems.map((book: any) => book && <ProductCard key={book._id} book={book} />)}
           </div>
 
