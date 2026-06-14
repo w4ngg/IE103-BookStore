@@ -23,7 +23,7 @@ const categorySchema = new Schema<ICategory>({
 }, {
   timestamps: true,
 });
-
+categorySchema.index({ isActive:1 });
 categorySchema.index({ slug: 1 }, { unique: true });
 categorySchema.index({ parentId: 1 });
 categorySchema.index({ level: 1, sortOrder: 1 });
