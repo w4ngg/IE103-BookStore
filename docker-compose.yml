@@ -13,10 +13,6 @@ services:
     environment:
       - PORT=5001
       - NODE_ENV=development
-      - JWT_SECRET=bookstore_jwt_secret_key_2025
-      - JWT_REFRESH_SECRET=bookstore_refresh_secret_key_2025
-      - JWT_EXPIRES_IN=15m
-      - JWT_REFRESH_EXPIRES_IN=7d
       - CLIENT_URL=http://localhost:3000
     env_file:
       - ./server/.env

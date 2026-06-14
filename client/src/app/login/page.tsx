@@ -72,29 +72,10 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="divider" />
-
           <p style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 14 }}>
             Chưa có tài khoản?{' '}
             <Link href="/register" style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>Đăng ký ngay</Link>
           </p>
-
-          {/* Test accounts */}
-          <div style={{ marginTop: 20, padding: 16, background: 'var(--bg-secondary)', borderRadius: 12, fontSize: 12, color: 'var(--text-muted)' }}>
-            <p style={{ fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>🧪 Tài khoản test:</p>
-            {[
-              { phone: '0910000001', label: 'Thân thiết' },
-              { phone: '0910000003', label: 'Vàng (có ví)' },
-              { phone: '0910000004', label: 'Kim Cương' },
-              { phone: '0900000001', label: 'Admin (Lập phiếu)' },
-              { phone: '0900000000', label: 'Super Admin (Duyệt)' },
-            ].map(acc => (
-              <button key={acc.phone} onClick={() => setForm({ phone: acc.phone, password: '123456' })}
-                style={{ display: 'block', color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', marginBottom: 4, fontSize: 12 }}>
-                {acc.phone} ({acc.label}) — pass: 123456
-              </button>
-            ))}
-          </div>
         </div>
       </div>
     </div>

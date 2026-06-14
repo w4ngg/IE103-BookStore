@@ -7,6 +7,41 @@
 
 ---
 
+## Bảo mật trước khi public hoặc deploy
+
+1. Không commit `server/.env`, `client/.env.local`, private key hoặc file
+   credential. Các file này đã được chặn trong `.gitignore` và `.dockerignore`.
+2. Sau khi tạo `server/.env` từ `.env.example`, sinh JWT secret riêng:
+
+   ```bash
+   cd server
+   npm run secrets:rotate
+   ```
+
+   Lệnh này cập nhật `JWT_SECRET` và `JWT_REFRESH_SECRET` bằng hai giá trị ngẫu
+   nhiên khác nhau, không in secret ra terminal.
+3. Mỗi môi trường phải dùng MongoDB user riêng với quyền tối thiểu và database
+   riêng. Không chia sẻ URI của database production cho người clone repository.
+4. Không tạo hoặc giữ tài khoản Admin/Super Admin bằng mật khẩu demo. Nếu
+   credential từng xuất hiện trong source hoặc lịch sử Git, phải đổi mật khẩu
+   trong database; xóa nội dung ở commit mới là chưa đủ. Có thể đổi an toàn,
+   không hiện mật khẩu trên màn hình:
+
+   ```bash
+   cd server
+   npm run account:set-password -- <so-dien-thoai>
+   ```
+
+   Script đồng thời thu hồi refresh token hiện tại của tài khoản.
+5. Trên GitHub, bật `Settings > Code security > Secret scanning` và
+   `Push protection`. Nếu secret thật từng được push, hãy thu hồi hoặc xoay
+   secret trước khi cân nhắc viết lại lịch sử Git.
+
+Backend sẽ từ chối khởi động nếu thiếu JWT secret, secret ngắn hơn 32 ký tự, hai
+secret giống nhau hoặc đang dùng giá trị mặc định công khai cũ.
+
+---
+
 # 🐳 Hướng Dẫn Cài Đặt & Chạy Dự Án Bằng Docker
 
 Tài liệu này hướng dẫn chi tiết cách thiết lập, khởi chạy và quản lý toàn bộ dự án **Bookstore** (bao gồm Front-end Next.js, Back-end Express và Database MongoDB) bằng Docker chỉ với một vài lệnh đơn giản. 
@@ -47,7 +82,9 @@ Hệ thống Docker sẽ tự động đọc các file cấu hình này để th
 2. Vào thư mục `client/`: Tạo file `.env.local` bằng cách copy nội dung từ file `.env.example` sang.
 
 > [!TIP]
-> **Về Cơ Sở Dữ Liệu:** Dự án được cấu hình mặc định sử dụng **MongoDB Atlas (Cloud Database)** của bạn. Khi bất kỳ ai chạy Docker, hệ thống sẽ kết nối trực tiếp đến Atlas qua link cấu hình trong file `server/.env`. Mọi dữ liệu sách, người dùng, giao dịch đều đồng bộ thời gian thực 100% giữa tất cả các máy chạy source code!
+> **Về Cơ Sở Dữ Liệu:** Mỗi người triển khai nên tạo MongoDB Atlas database và
+> database user riêng, sau đó điền URI vào `server/.env`. Không gửi file này,
+> không dùng chung credential production và không đưa URI thật vào tài liệu.
 
 ---
 
@@ -70,7 +107,9 @@ Khi màn hình CMD dừng chạy chữ và hiện thông báo sẵn sàng, bạn
 * **API Backend:** [http://localhost:5001/api](http://localhost:5001/api)
 
 > [!NOTE]
-> Vì database chạy trên đám mây đã có sẵn toàn bộ dữ liệu sách thực tế, bạn **không cần chạy bất kỳ lệnh nạp dữ liệu mẫu (Seed Data) nào**. Toàn bộ dữ liệu hiển thị tức thì ngay khi khởi động!
+> Dữ liệu phụ thuộc vào MongoDB database được cấu hình trong `server/.env`.
+> Không chạy seed trên production và không dùng tài khoản mẫu làm tài khoản
+> quản trị thật.
 
 ---
 

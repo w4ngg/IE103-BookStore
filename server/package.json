@@ -7,7 +7,9 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "seed": "ts-node src/seed/index.ts"
+    "seed": "ts-node src/seed/index.ts",
+    "secrets:rotate": "node scripts/rotate-jwt-secrets.cjs",
+    "account:set-password": "node scripts/set-account-password.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

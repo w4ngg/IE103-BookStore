@@ -1,5 +1,6 @@
 import app from './app';
 import { connectDB } from './config/db';
+import { validateEnvironment } from './config/env';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -7,6 +8,7 @@ dotenv.config();
 const PORT = Number(process.env.PORT || 5001);
 
 const startServer = async () => {
+  validateEnvironment();
   await connectDB();
 
   app.listen(PORT, () => {
