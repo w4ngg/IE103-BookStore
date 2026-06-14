@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import Wallet from '../models/Wallet';
 import Cart from '../models/Cart';
+import BookClickHistory from '../models/BookClickHistory';
 import { auth, AuthRequest } from '../middlewares/auth';
 import rateLimit from 'express-rate-limit';
 import { normalizeCategoryPreferenceIds } from '../utils/categoryPreferences';
@@ -87,6 +88,25 @@ const mergeGuestCartIntoUserCart = async (
   await Cart.deleteOne({ _id: guestCart._id }).session(session);
 };
 
+const mergeGuestClickHistoryIntoUser = async (
+  sessionToken: string | undefined,
+  userId: mongoose.Types.ObjectId,
+  session: mongoose.ClientSession
+) => {
+  if (!sessionToken) return;
+
+  await BookClickHistory.updateMany(
+    { sessionToken, userId: null },
+    {
+      $set: {
+        userId,
+        sessionToken: null,
+      },
+    },
+    { session }
+  );
+};
+
 // POST /api/auth/register
 router.post('/register', authLimiter, async (req, res) => {
   try {
@@ -130,10 +150,11 @@ router.post('/register', authLimiter, async (req, res) => {
         userDoc = user;
 
         // -------------------------------------------------------------
-        // CART MERGE LOGIC: Merge guest cart into user cart
+        // Merge guest-owned data into the new account.
         // -------------------------------------------------------------
         const sessionToken = req.headers['x-session-token'] as string | undefined;
         await mergeGuestCartIntoUserCart(sessionToken, user._id as mongoose.Types.ObjectId, session);
+        await mergeGuestClickHistoryIntoUser(sessionToken, user._id as mongoose.Types.ObjectId, session);
       });
     } finally {
       await session.endSession();
@@ -201,10 +222,11 @@ router.post('/login', authLimiter, async (req, res) => {
         await user.save({ session });
 
         // -------------------------------------------------------------
-        // CART MERGE LOGIC: Merge guest cart into user cart
+        // Merge guest-owned data into the authenticated account.
         // -------------------------------------------------------------
         const sessionToken = req.headers['x-session-token'] as string | undefined;
         await mergeGuestCartIntoUserCart(sessionToken, user._id as mongoose.Types.ObjectId, session);
+        await mergeGuestClickHistoryIntoUser(sessionToken, user._id as mongoose.Types.ObjectId, session);
       });
     } finally {
       await session.endSession();

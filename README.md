@@ -1,3 +1,12 @@
+# Tài liệu phân tích hệ thống
+
+- [Phân tích đầy đủ bài toán, kiến trúc, cơ sở dữ liệu, CRUD, toàn vẹn, index và aggregation](docs/system-analysis.md)
+- [Các luồng nghiệp vụ và luồng mua hàng chính](docs/business-flows.md)
+- [Mongosh áp schema validation và integrity index](database/mongosh/apply-integrity.mongosh.js)
+- [Thí nghiệm index bằng explain trong mongosh/MongoDB Compass](docs/index-explain-experiments.md)
+
+---
+
 # 🐳 Hướng Dẫn Cài Đặt & Chạy Dự Án Bằng Docker
 
 Tài liệu này hướng dẫn chi tiết cách thiết lập, khởi chạy và quản lý toàn bộ dự án **Bookstore** (bao gồm Front-end Next.js, Back-end Express và Database MongoDB) bằng Docker chỉ với một vài lệnh đơn giản. 

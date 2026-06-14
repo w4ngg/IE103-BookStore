@@ -67,7 +67,8 @@ export const bookApi = {
   flashSale: (page = 1, limit = 20) => api.get('/books/flash-sale', { params: { page, limit } }),
   dealHot: (page = 1, limit = 20) => api.get('/books/deal-hot', { params: { page, limit } }),
   click: (id: string) => api.post(`/books/${id}/click`),
-  recommendations: () => api.get('/books/recommendations'),
+  recommendations: (params?: { page?: number; limit?: number }) =>
+    api.get('/books/recommendations', { params }),
 };
 
 export const categoryApi = {

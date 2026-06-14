@@ -1,12 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Zap, ChevronRight, TrendingUp, BookOpen, Flame, ShoppingCart, Sparkles } from 'lucide-react';
-import { bookApi, cartApi } from '@/lib/api';
-import { BOOK_IMAGE_FALLBACK, formatPrice } from '@/lib/constants';
-import ProductCard from '@/components/ProductCard';
-import { useCartStore } from '@/lib/store';
-import toast from 'react-hot-toast';
+import { Zap, ChevronRight, TrendingUp, BookOpen, Flame } from 'lucide-react';
+import { bookApi } from '@/lib/api';
+import ProductCard, { ProductCardBook } from '@/components/ProductCard';
+import ProductCarousel from '@/components/ProductCarousel';
+import RecommendationCarousel from '@/components/RecommendationCarousel';
 
 // Countdown hook
 function useCountdown(target?: string) {
@@ -27,20 +26,6 @@ function useCountdown(target?: string) {
   return time;
 }
 
-function CountdownBlock({ value, label }: { value: number; label: string }) {
-  return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{
-        background: 'rgba(0,0,0,0.4)', borderRadius: 10, padding: '6px 14px',
-        fontFamily: '"Inter",sans-serif', fontWeight: 800, fontSize: 28, color: 'white', minWidth: 54,
-      }}>
-        {String(value).padStart(2, '0')}
-      </div>
-      <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 3, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</p>
-    </div>
-  );
-}
-
 interface Props {
   initialFlashSale: any;
   initialBestsellers: any[];
@@ -55,23 +40,24 @@ export default function HomeClient({ initialFlashSale, initialBestsellers, initi
   const [newArrivals] = useState<any[]>(initialNewArrivals);
   const [dealHot] = useState<any[]>(initialDealHot);
   const [categories] = useState<any[]>(initialCategories);
-  const { increment } = useCartStore();
-  const [addingToCart, setAddingToCart] = useState<string | null>(null);
 
   // Recommendations state
-  const [recs, setRecs] = useState<any[]>([]);
-  const [source, setSource] = useState<string>('default');
+  const [recommendedBooks, setRecommendedBooks] = useState<ProductCardBook[]>([]);
+  const [recommendationTitle, setRecommendationTitle] = useState('Sách dành cho bạn');
   const [loadingRecs, setLoadingRecs] = useState(false);
+  const [recommendationError, setRecommendationError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchRecommendations = async () => {
       setLoadingRecs(true);
+      setRecommendationError(null);
       try {
-        const { data } = await bookApi.recommendations();
-        setRecs(data.recommendations || []);
-        setSource(data.source || 'default');
+        const { data } = await bookApi.recommendations({ page: 1, limit: 16 });
+        setRecommendedBooks(data.books || []);
+        setRecommendationTitle(data.title || 'Sách dành cho bạn');
       } catch (err) {
         console.error('Error fetching recommendations:', err);
+        setRecommendationError('Không thể tải sách gợi ý');
       } finally {
         setLoadingRecs(false);
       }
@@ -79,23 +65,24 @@ export default function HomeClient({ initialFlashSale, initialBestsellers, initi
     fetchRecommendations();
   }, []);
 
-  const handleAddToCart = async (e: React.MouseEvent, book: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setAddingToCart(book._id);
-    try {
-      await cartApi.add(book._id, 1);
-      increment();
-      toast.success(`Đã thêm "${book.title.substring(0, 30)}..." vào giỏ`);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Không thể thêm vào giỏ');
-    } finally {
-      setAddingToCart(null);
-    }
-  };
-
   const flashSale = flashSaleData?.activeSale;
   const countdown = useCountdown(flashSale?.endTime);
+  const flashSaleBooks: ProductCardBook[] = (flashSale?.items || [])
+    .map((item: any) => {
+      const book = item.bookId;
+      if (!book) return null;
+
+      return {
+        ...book,
+        finalPrice: item.salePrice,
+        discountPercent:
+          item.discountPercent ??
+          Math.round((1 - item.salePrice / book.listPrice) * 100),
+        isFlashSale: true,
+      };
+    })
+    .filter((book: ProductCardBook | null): book is ProductCardBook => Boolean(book));
+  const dealHotBooks = dealHot.filter(Boolean) as ProductCardBook[];
 
   return (
     <div>
@@ -134,118 +121,32 @@ export default function HomeClient({ initialFlashSale, initialBestsellers, initi
 
       <div className="container-main" style={{ paddingTop: 48, paddingBottom: 80 }}>
 
-        {/* Flash Sale Section */}
         {flashSale && (
-          <section style={{ marginBottom: 56 }}>
-            <div style={{
-              borderRadius: 20, overflow: 'hidden',
-              border: '1px solid rgba(255,107,53,0.3)',
-            }}>
-              {/* Flash Sale Header */}
-              <div className="flash-gradient" style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <Zap size={24} fill="white" color="white" />
-                  <span style={{ fontFamily: '"Inter", sans-serif', fontWeight: 800, fontSize: 22, color: 'white' }}>{flashSale.title}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, fontWeight: 600 }}>Kết thúc sau:</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <CountdownBlock value={countdown.h} label="giờ" />
-                    <span style={{ color: 'white', fontWeight: 800, fontSize: 24, marginBottom: 16 }}>:</span>
-                    <CountdownBlock value={countdown.m} label="phút" />
-                    <span style={{ color: 'white', fontWeight: 800, fontSize: 24, marginBottom: 16 }}>:</span>
-                    <CountdownBlock value={countdown.s} label="giây" />
-                  </div>
-                </div>
+          <ProductCarousel
+            books={flashSaleBooks.slice(0, 20)}
+            title={flashSale.title}
+            icon={<Zap size={20} fill="var(--red)" color="var(--red)" />}
+            accentColor="var(--red)"
+            viewAllHref="/flash-sale"
+            headerExtra={(
+              <div className="flash-countdown-compact">
+                <span>Kết thúc sau</span>
+                <strong>
+                  {String(countdown.h).padStart(2, '0')}:
+                  {String(countdown.m).padStart(2, '0')}:
+                  {String(countdown.s).padStart(2, '0')}
+                </strong>
               </div>
-
-              {/* Flash Sale Items */}
-              <div style={{ background: 'var(--bg-secondary)', padding: 24 }}>
-                <div className="hide-scrollbar" style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 16, scrollSnapType: 'x mandatory' }}>
-                  {flashSale.items?.slice(0, 20).map((item: any) => {
-                    const book = item.bookId;
-                    if (!book) return null;
-                    return (
-                      <Link key={item._id} href={`/book/${book.slug}`} style={{ textDecoration: 'none', minWidth: 180, scrollSnapAlign: 'start' }}>
-                        <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', height: '100%' }}>
-                          <div style={{ position: 'relative', aspectRatio: '2/3', marginBottom: 10, borderRadius: 10, overflow: 'hidden', background: 'var(--bg-primary)' }}>
-                            {book.coverImageUrl
-                              ? <img src={book.coverImageUrl} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { if (e.currentTarget.src !== BOOK_IMAGE_FALLBACK) e.currentTarget.src = BOOK_IMAGE_FALLBACK; }} />
-                              : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: 30 }}>📚</div>}
-                            <span className="badge badge-flash" style={{ position: 'absolute', top: 6, left: 6 }}>
-                              -{item.discountPercent || Math.round((1 - item.salePrice / book.listPrice) * 100)}%
-                            </span>
-                          </div>
-                          <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{book.title}</p>
-                          <p style={{ fontSize: 11, color: 'var(--text-muted)', textDecoration: 'line-through' }}>{formatPrice(book.listPrice)}</p>
-                          <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--red)' }}>{formatPrice(item.salePrice)}</p>
-                          {item.quantityLimit && (
-                            <div style={{ marginTop: 6, marginBottom: 8 }}>
-                              <div style={{ height: 4, background: 'var(--bg-primary)', borderRadius: 2, overflow: 'hidden' }}>
-                                <div style={{ height: '100%', borderRadius: 2, background: 'var(--orange)', width: `${Math.min(100, (item.soldCount / item.quantityLimit) * 100)}%`, transition: 'width 0.5s' }} />
-                              </div>
-                              <p style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 3 }}>Còn {item.quantityLimit - item.soldCount}</p>
-                            </div>
-                          )}
-                          <div style={{ marginTop: 'auto', paddingTop: 8 }}>
-                            <button onClick={(e) => handleAddToCart(e, book)} disabled={addingToCart === book._id || book.stockQuantity === 0}
-                              className="btn-primary"
-                              style={{
-                                width: '100%', justifyContent: 'center', fontSize: 13, padding: '8px 12px',
-                                opacity: book.stockQuantity === 0 ? 0.5 : 1
-                              }}>
-                              <ShoppingCart size={14} />
-                              {book.stockQuantity === 0 ? 'Hết hàng' : addingToCart === book._id ? 'Đang thêm...' : 'Thêm vào giỏ'}
-                            </button>
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </section>
+            )}
+          />
         )}
 
-        {/* Recommended Books Section */}
-        {recs.length > 0 && (
-          <section style={{ marginBottom: 56 }}>
-            <div className="section-header" style={{ marginBottom: 24 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 4, height: 24, borderRadius: 2, background: 'var(--accent)' }} />
-                <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Sparkles size={20} color="var(--accent)" />
-                  {source === 'history' || source === 'history_supplemented' 
-                    ? 'Sách dành riêng cho bạn ✨' 
-                    : 'Gợi ý sách bạn có thể thích ✨'}
-                </h2>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-              {recs.map((rec: any) => rec.books && rec.books.length > 0 && (
-                <div key={rec.category?._id}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                    <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                      Danh mục: <span style={{ color: 'var(--accent)' }}>{rec.category?.name}</span>
-                    </h3>
-                    <Link href={`/category/${rec.category?.slug}`} style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
-                      Xem thêm <ChevronRight size={14} style={{ display: 'inline', verticalAlign: 'middle' }} />
-                    </Link>
-                  </div>
-                  <div className="hide-scrollbar" style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 12, scrollSnapType: 'x mandatory' }}>
-                    {rec.books.map((book: any) => (
-                      <div key={book._id} style={{ minWidth: 180, scrollSnapAlign: 'start' }}>
-                        <ProductCard book={book} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <RecommendationCarousel
+          books={recommendedBooks}
+          title={recommendationTitle}
+          loading={loadingRecs}
+          error={recommendationError}
+        />
 
         {/* Categories */}
         <section style={{ marginBottom: 56 }}>
@@ -273,27 +174,13 @@ export default function HomeClient({ initialFlashSale, initialBestsellers, initi
           </div>
         </section>
 
-        {/* Deal Hot */}
-        {dealHot.length > 0 && (
-          <section style={{ marginBottom: 56 }}>
-            <div className="section-header" style={{ justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 4, height: 24, borderRadius: 2, background: '#ff6b35' }} />
-                <h2 className="section-title"><Flame size={20} color="#ff6b35" style={{ display: 'inline', marginRight: 6 }} />Deal Hot 🔥</h2>
-              </div>
-              <Link href="/deal-hot" style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--accent)', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
-                Xem tất cả <ChevronRight size={16} />
-              </Link>
-            </div>
-            <div className="hide-scrollbar" style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 16, scrollSnapType: 'x mandatory' }}>
-              {dealHot.slice(0, 20).map((book: any) => book && (
-                <div key={book._id} style={{ minWidth: 180, scrollSnapAlign: 'start' }}>
-                  <ProductCard book={book} />
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <ProductCarousel
+          books={dealHotBooks.slice(0, 20)}
+          title="Deal Hot"
+          icon={<Flame size={20} color="var(--orange)" />}
+          accentColor="var(--orange)"
+          viewAllHref="/deal-hot"
+        />
 
         {/* Bestsellers */}
         {bestsellers.length > 0 && (

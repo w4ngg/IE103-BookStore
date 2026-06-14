@@ -1,12 +1,9 @@
 'use client';
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Zap, ShoppingCart } from 'lucide-react';
-import { bookApi, cartApi } from '@/lib/api';
-import { formatPrice } from '@/lib/constants';
-import { useCartStore } from '@/lib/store';
-import toast from 'react-hot-toast';
+import { Zap } from 'lucide-react';
+import { bookApi } from '@/lib/api';
+import ProductCard, { ProductCardBook } from '@/components/ProductCard';
 
 // Countdown hook
 function useCountdown(target?: string) {
@@ -46,29 +43,11 @@ function FlashSaleContent() {
   const searchParams = useSearchParams();
   const page = Number(searchParams.get('page')) || 1;
 
-  const { increment } = useCartStore();
-  const [addingToCart, setAddingToCart] = useState<string | null>(null);
-
   const [activeSale, setActiveSale] = useState<any>(null);
   const [pagination, setPagination] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   const countdown = useCountdown(activeSale?.endTime);
-
-  const handleAddToCart = async (e: React.MouseEvent, book: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setAddingToCart(book._id);
-    try {
-      await cartApi.add(book._id, 1);
-      increment();
-      toast.success(`Đã thêm "${book.title.substring(0, 30)}..." vào giỏ`);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Không thể thêm vào giỏ');
-    } finally {
-      setAddingToCart(null);
-    }
-  };
 
   useEffect(() => {
     const fetchFlashSale = async () => {
@@ -88,10 +67,26 @@ function FlashSaleContent() {
     fetchFlashSale();
   }, [page]);
 
+  const flashSaleBooks: ProductCardBook[] = (activeSale?.items || [])
+    .map((item: any) => {
+      const book = item.bookId;
+      if (!book) return null;
+
+      return {
+        ...book,
+        finalPrice: item.salePrice,
+        discountPercent:
+          item.discountPercent ??
+          Math.round((1 - item.salePrice / book.listPrice) * 100),
+        isFlashSale: true,
+      };
+    })
+    .filter((book: ProductCardBook | null): book is ProductCardBook => Boolean(book));
+
   return (
     <div className="container-main" style={{ padding: '40px 24px', minHeight: '60vh' }}>
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 20 }}>
+        <div className="recommendation-grid">
           {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
             <div key={i} className="card" style={{ padding: 16 }}>
               <div className="skeleton" style={{ aspectRatio: '2/3', borderRadius: 10, marginBottom: 12 }} />
@@ -127,46 +122,10 @@ function FlashSaleContent() {
 
           {/* Flash Sale Items Grid */}
           <div style={{ background: 'var(--bg-secondary)', padding: 32 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 20 }}>
-              {activeSale.items?.map((item: any) => {
-                const book = item.bookId;
-                if (!book) return null;
-                return (
-                  <Link key={item._id} href={`/book/${book.slug}`} style={{ textDecoration: 'none' }}>
-                    <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', height: '100%' }}>
-                      <div style={{ position: 'relative', aspectRatio: '2/3', marginBottom: 12, borderRadius: 12, overflow: 'hidden', background: 'var(--bg-primary)' }}>
-                        {book.coverImageUrl
-                          ? <img src={book.coverImageUrl} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: 30 }}>📚</div>}
-                        <span className="badge badge-flash" style={{ position: 'absolute', top: 8, left: 8, padding: '4px 10px', fontSize: 13 }}>
-                          -{item.discountPercent || Math.round((1 - item.salePrice / book.listPrice) * 100)}%
-                        </span>
-                      </div>
-                      <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{book.title}</p>
-                      <p style={{ fontSize: 12, color: 'var(--text-muted)', textDecoration: 'line-through' }}>{formatPrice(book.listPrice)}</p>
-                      <p style={{ fontSize: 18, fontWeight: 700, color: 'var(--red)' }}>{formatPrice(item.salePrice)}</p>
-
-                      {item.quantityLimit && (
-                        <div style={{ marginTop: 8, marginBottom: 12 }}>
-                          <div style={{ height: 6, background: 'var(--bg-primary)', borderRadius: 3, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', borderRadius: 3, background: 'var(--orange)', width: `${Math.min(100, (item.soldCount / item.quantityLimit) * 100)}%`, transition: 'width 0.5s' }} />
-                          </div>
-                          <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Còn {item.quantityLimit - item.soldCount}</p>
-                        </div>
-                      )}
-
-                      <div style={{ marginTop: 'auto', paddingTop: 10 }}>
-                        <button onClick={(e) => handleAddToCart(e, book)} disabled={addingToCart === book._id || book.stockQuantity === 0}
-                          className="btn-primary"
-                          style={{ width: '100%', justifyContent: 'center', fontSize: 14, padding: '10px 16px', opacity: book.stockQuantity === 0 ? 0.5 : 1 }}>
-                          <ShoppingCart size={16} />
-                          {book.stockQuantity === 0 ? 'Hết hàng' : addingToCart === book._id ? 'Đang thêm...' : 'Thêm vào giỏ'}
-                        </button>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+            <div className="recommendation-grid">
+              {flashSaleBooks.map(book => (
+                <ProductCard key={book._id} book={book} />
+              ))}
             </div>
 
             {/* Pagination */}

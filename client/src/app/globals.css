@@ -259,6 +259,84 @@ body {
   border-radius: 8px;
 }
 
+.product-carousel-track {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 4px 2px 16px;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+}
+
+.product-carousel-card {
+  flex: 0 0 clamp(164px, 44vw, 190px);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.product-carousel-nav-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-hover);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.product-carousel-nav-button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.product-carousel-nav-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.flash-countdown-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 71, 87, 0.12);
+  border: 1px solid rgba(255, 71, 87, 0.24);
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.flash-countdown-compact strong {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .product-carousel-card {
+    flex-basis: 190px;
+  }
+}
+
+@media (max-width: 640px) {
+  .product-carousel-nav-button {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 /* Glow */
 .glow-purple {
   box-shadow: 0 0 30px var(--accent-glow);

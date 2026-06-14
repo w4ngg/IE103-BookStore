@@ -132,7 +132,10 @@ router.get('/stats', async (_req, res) => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const [todayOrders, todayRevenue, pending, delivering] = await Promise.all([
       Order.countDocuments({ createdAt: { $gte: today } }),
-      Order.aggregate([{ $match: { createdAt: { $gte: today }, status: { $ne: 'canceled' } } }, { $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
+      Order.aggregate(
+        [{ $match: { createdAt: { $gte: today }, 
+          status: { $ne: 'canceled' } } }, 
+          { $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
       Order.countDocuments({ status: 'pending' }),
       Order.countDocuments({ status: 'delivering' }),
     ]);
