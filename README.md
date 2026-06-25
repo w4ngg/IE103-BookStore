@@ -1,3 +1,5 @@
+# Github này dùng để thực nghiệm MongoDB trong hệ thống bán sách trực tuyến
+- Project này đã ứng dụng được 2 tính năng đặc điểm của MongoDB là Index và Aggregation. Với Aggregation Pipeline tiêu biểu là 1 simple recommendation system
 # Tài liệu phân tích hệ thống
 
 - [Phân tích đầy đủ bài toán, kiến trúc, cơ sở dữ liệu, CRUD, toàn vẹn, index và aggregation](docs/system-analysis.md)
